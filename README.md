@@ -33,3 +33,43 @@ frontline-suite/
 ├── frontend/          # Web dashboard UI and vector map rendering assets
 └── game-plugins/      # Dedicated game server ingest scripts (Arma 3 SQF / Reforger Enfusion)
 ```
+
+The plan -
+
+1 The Game Server - sends a JSON payload in a POST whenever an event occurs
+2 FastAPI on the Backend receives this event, updates the virtual map state, and produces a clean emulation of the frontline, then serves it.
+3 The web frontend will then grab this frontline coordinates and draws them on an interactive campaign map.
+4 The discord bot then can request the backend through a simple command on a tik to output a text-based grid coordinate report.
+
+## Licensing
+
+Copyright and Proprietary Notice
+Proprietary Status & Intent
+This repository and its contents are the sole intellectual property of the author. The codebase, documentation, assets, and architecture are designed and maintained exclusively as a professional portfolio demonstration.
+
+Redistribution, modification, commercial use, or public derivative works are strictly prohibited.
+
+Legal Declarations
+
+1. Copyright Protection
+   Pursuant to Title 17 of the United States Code (U.S. Copyright Law) and the Berne Convention for the Protection of Literary and Artistic Works, original authorship in software is protected immediately upon creation. All rights, including but not limited to the source code, system architecture, accompanying scripts, and configuration logic, are reserved by the copyright holder.
+
+2. Github Terms of Service (ToS) Compliance
+   In accordance with Section D.5 of the GitHub Terms of Service, hosting this repository publicly grants other users the right to view and fork this repository through GitHub's native interface for personal interaction only. However, this hosting does not grant any broad software license or implicit transfer of rights. Users may not clone, compile, or distribute this software outside of the GitHub environment for external or commercial deployment.
+
+3. Prohibited Actions
+   Without explicit, written authorization from the copyright holder, third parties are strictly banned from:
+
+Redistribution: Copying, mirroring, republishing, or hosting this codebase (or portions thereof) on secondary public or private platforms.
+
+Commercial Exploitation: Utilizing this codebase, its methodology, or its design patterns for corporate profit, enterprise integration, or monetization.
+
+Plagiarism & Sublicensing: Claiming this project, its underlying logic, or its automation structures as original work for academic, professional, or interview evaluations.
+
+## Terms of Access
+
+Copyright (C) 2026. All Rights Reserved.
+
+This software is provided "as-is" solely for professional review, evaluation,
+and portfolio demonstration. No license is granted for modification,
+redistribution, or active production employment.

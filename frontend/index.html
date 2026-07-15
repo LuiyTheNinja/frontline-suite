@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <title>Frontline Suite - Live Tactical Map</title>
+    <style>
+      body {
+        background-color: #121212;
+        color: #e0e0e0;
+        font-family: "Courier New", Courier, monospace;
+        display: flex;
+        flex-direction: column;
+        align-items: center;
+        padding: 20px;
+      }
+      h1 {
+        margin-bottom: 5px;
+        color: #ffffff;
+      }
+      #map-container {
+        border: 2px solid #333;
+        background-color: #1a1a1a;
+        box-shadow: 0 0 20px rgba(0, 0, 0, 0.8);
+      }
+      .controls {
+        margin-top: 15px;
+        display: flex;
+        gap: 10px;
+      }
+      button {
+        background-color: #2a2a2a;
+        color: #fff;
+        border: 1px solid #555;
+        padding: 8px 16px;
+        cursor: pointer;
+      }
+      button:hover {
+        background-color: #3d3d3d;
+      }
+    </style>
+  </head>
+  <body>
+    <h1>THEATER OF OPERATIONS</h1>
+    <div style="margin-bottom: 20px; color: #888">
+      US Military Doctrine Tactical Overlay
+    </div>
+
+    <canvas id="map-container" width="600" height="600"></canvas>
+
+    <div class="controls">
+      <button onclick="simulateContact()">Simulate Enemy Contact</button>
+      <button onclick="toggleSector('Sector_Alpha')">
+        Toggle Alpha Control
+      </button>
+      <button onclick="toggleSector('Sector_Charlie')">
+        Toggle Charlie Control
+      </button>
+    </div>
+
+    <script>
+      const canvas = document.getElementById("map-container");
+      const ctx = canvas.getContext("2d");
+      const API_URL = "http://127.0.0.1:8000/api/state";
+
+      // Translate game map space (10,000 x 10,000) to Canvas screen coordinates (600 x 600)
+      function toScreen(coord) {
+        return (coord / 10000) * canvas.width;
+      }
+
+      async function updateMap() {
+        try {
+          const response = await fetch(API_URL);
+          const data = await response.json();
+
+          // Clear Map
+          ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+          // Draw simple grid lines
+          ctx.strokeStyle = "#252525";
+          ctx.lineWidth = 1;
+          for (let i = 0; i < canvas.width; i += 60) {
+            ctx.beginPath();
+            ctx.moveTo(i, 0);
+            ctx.lineTo(i, canvas.height);
+            ctx.stroke();
+            ctx.beginPath();
+            ctx.moveTo(0, i);
+            ctx.lineTo(canvas.width, i);
+            ctx.stroke();
+          }
+
+          // 1. Draw Suspected Danger Hotspots (Fuzzed)
+          data.suspected_contacts.forEach((contact) => {
+            const grad = ctx.createRadialGradient(
+              toScreen(contact.x),
+              toScreen(contact.y),
+              5,
+              toScreen(contact.x),
+              toScreen(contact.y),
+              45,
+            );
+            grad.addColorStop(0, "rgba(200, 30, 30, 0.4)");
+            grad.addColorStop(1, "rgba(200, 30, 30, 0)");
+            ctx.fillStyle = grad;
+            ctx.beginPath();
+            ctx.arc(
+              toScreen(contact.x),
+              toScreen(contact.y),
+              45,
+              0,
+              2 * Math.PI,
+            );
+            ctx.fill();
+          });
+
+          // 2. Draw Sectors (Control Nodes)
+          Object.keys(data.sectors).forEach((key) => {
+            const s = data.sectors[key];
+            const x = toScreen(s.x);
+            const y = toScreen(s.y);
+
+            // Set colors based on control
+            let color = "#7f8c8d"; // Neutral
+            if (s.controlled_by === "BLUFOR") color = "#2980b9";
+            if (s.controlled_by === "OPFOR") color = "#c0392b";
+
+            ctx.fillStyle = color;
+            ctx.beginPath();
+            ctx.arc(x, y, 10, 0, 2 * Math.PI);
+            ctx.fill();
+
+            // Text labels
+            ctx.fillStyle = "#fff";
+            ctx.font = "10px monospace";
+            ctx.fillText(key, x - 30, y - 15);
+          });
+
+          // 3. Draw Tactical Frontline (FLOT)
+          if (data.frontline && data.frontline.length === 2) {
+            ctx.strokeStyle = "#f1c40f"; // Tactical gold frontline
+            ctx.lineWidth = 3;
+            ctx.setLineDash([5, 5]); // Dashed line for dynamic tactical border
+            ctx.beginPath();
+            ctx.moveTo(
+              toScreen(data.frontline[0].x),
+              toScreen(data.frontline[0].y),
+            );
+            ctx.lineTo(
+              toScreen(data.frontline[1].x),
+              toScreen(data.frontline[1].y),
+            );
+            ctx.stroke();
+            ctx.setLineDash([]); // Reset dash
+          }
+        } catch (err) {
+          console.error("Error connecting to backend API: ", err);
+        }
+      }
+
+      // --- DEV SIMULATION TRIGGERS ---
+      async function simulateContact() {
+        // Generate a random firemission/contact near Sector Bravo (middle)
+        const randomX = 4000 + Math.random() * 2000;
+        const randomY = 4000 + Math.random() * 2000;
+        await fetch("http://127.0.0.1:8000/api/contact", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            x: randomX,
+            y: randomY,
+            side: "BLUFOR",
+            intensity: 5,
+          }),
+        });
+        updateMap();
+      }
+
+      let sides = ["BLUFOR", "OPFOR", "NEUTRAL"];
+      async function toggleSector(sectorId) {
+        const nextSide = sides[Math.floor(Math.random() * sides.length)];
+        await fetch("http://127.0.0.1:8000/api/sector", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sector_id: sectorId,
+            controlled_by: nextSide,
+          }),
+        });
+        updateMap();
+      }
+
+      // Poll API every 3 seconds for active map shifts
+      setInterval(updateMap, 3000);
+      updateMap();
+    </script>
+  </body>
+</html>
