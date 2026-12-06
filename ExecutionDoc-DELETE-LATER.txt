@@ -1,0 +1,10 @@
+1. Lock Telemetry Contract (docs/telemetry-schema-v1.json): Define a versioned JSON payload (theater, timestamp_utc, events[] with type, faction, pos, weight) so Arma 3, Arma Reforger, and future Squad plugins use one unified ingest schema.
+
+2. Synthetic Battle Generator (backend/simulator/): Build a Python simulator that feeds realistic skirmishes and sector captures into FastAPI so you can tune FLOT vector geometry and AO decay timers offline without needing a live 60-player server.
+
+3. Spatial Engine (backend/app/spatial_engine.py): Implement DBSCAN contact clustering with time-decay confidence weights and vector FLOT calculation (detecting encirclement pockets only when supply corridors are cut).
+
+4. Web TOC Frontend & Discord Bot: Render MIL-STD-2525 style map overlays with a historical timeline scrubber in the browser, and connect Discord slash commands (/sitrep, /flot-map).
+
+5. Game Server Plugins: Implement non-blocking batched HTTP POST hooks in SQF (Arma 3) and Enfusion (Arma Reforger) so dedicated server FPS remains untouched.
+
