@@ -66,7 +66,46 @@ Commercial Exploitation: Utilizing this codebase, its methodology, or its design
 
 Plagiarism & Sublicensing: Claiming this project, its underlying logic, or its automation structures as original work for academic, professional, or interview evaluations.
 
-## Terms of Access
+# Frontline Suite // Doctrine-Accurate Tactical Map & FLOT Engine
+
+**Frontline Suite** is a real-time spatial intelligence engine and tactical campaign map built for military simulation communities (Arma 3, Arma Reforger, and Squad). Instead of exposing arcade-style live player markers, Frontline Suite models battlefield awareness through realistic military intelligence: **Suspected Areas of Operations (AOs)**, **time-decaying contact confidence**, and **doctrinal FLOT (Forward Line of Own Troops) vectors**.
+
+## System Architecture
+
+```text
+[Arma 3 / Reforger Server] ──(Batched JSON POST, 5s tick)──▶ [FastAPI Ingest & Spatial Engine]
+                                                                    │
+                 ┌──────────────────────────────────────────────────┴──────────────────────────────────────────────────┐
+                 ▼                                                                                                     ▼
+    [Web TOC Dashboard (Vector FLOT + AO Polygons)]                                                       [Discord Bot (/sitrep & Grid Reports)]
+```
+
+## Core Tactical Mechanics
+
+Zero Live Player Tracking: Exact player coordinates are never rendered, preserving reconnaissance gameplay and preventing stream-sniping.
+
+Probabilistic Suspected AOs: Casualties, firefights, and radio contact reports are clustered spatially into enemy/friendly threat polygons that expand with activity and decay over time as intelligence grows stale.
+
+Doctrinal FLOT Calculation: Frontlines are rendered as clean, straight-line military vectors separating opposing sector control centroids—forming encirclement pockets only when a unit is genuinely cut off.
+
+Non-Blocking Game Ingest: Server-side plugins batch combat events asynchronously so dedicated server FPS/tick rate remains unaffected.
+
+## Telemetry Payload Contract
+
+{
+  "theater": "Everon",
+  "timestamp_utc": "2026-12-04T22:00:00Z",
+  "events": [
+    { "type": "CONTACT_FIRE", "faction": "OPFOR", "pos": [4820.5, 6190.2], "weight": 0.6 },
+    { "type": "SECTOR_CAPTURE", "faction": "BLUFOR", "pos": [5100.0, 5900.0], "weight": 1.0 }
+  ]
+}
+
+## Terms of Access & Proprietary License & Portfolio Terms
+
+Copyright (c) 2026 James Cooper. All Rights Reserved.
+
+Hosted publicly for portfolio review and technical evaluation. Cloning, redistribution, commercial deployment, or derivative hosting without explicit written authorization is prohibited.
 
 Copyright (C) 2026. All Rights Reserved.
 
