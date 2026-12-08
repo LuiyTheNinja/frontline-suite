@@ -1,88 +1,309 @@
 <div align="center">
 
 # FRONTLINE SUITE
+
 ### Doctrine-Accurate Tactical Intelligence & FLOT Engine for MilSim
 
-[![Status](https://img.shields.io/badge/Status-Active_Development-2ea44f?style=for-the-badge)]()
-[![Supported Titles](https://img.shields.io/badge/Engines-Arma_3_%7C_Arma_Reforger_%7C_Squad-1f2328?style=for-the-badge)]()
-[![Stack](https://img.shields.io/badge/Stack-Python_%7C_FastAPI_%7C_Shapely_%7C_React-0969da?style=for-the-badge)]()
+[![Status](https://img.shields.io/badge/Status-Active_Development-2ea44f?style=for-the-badge)](#project-status)
+[![Supported Titles](https://img.shields.io/badge/Engines-Arma_3_%7C_Arma_Reforger-1f2328?style=for-the-badge)](#3-connect-your-game-server)
+[![Stack](https://img.shields.io/badge/Stack-Python_%7C_FastAPI_%7C_Shapely_%7C_React-0969da?style=for-the-badge)](#project-structure)
 
-**Turning raw combat logs, sector control changes, and firemission reports into realistic, zero-cheat theater intelligence.**
+**Turning gunfire, casualties and sector captures into realistic, zero-cheat theater intelligence.**
+
+<img src="docs/screenshots/flot-campaign-map-demo.png" alt="Tactical map rendered by Frontline Suite: terrain contours, suspected AOs, a straight-line FLOT and an encirclement pocket" width="720">
+
+<sub>Rendered by the backend from the bundled replay simulator (a scripted 90-minute battle).</sub>
 
 </div>
 
 ---
 
+## Contents
+
+- [Overview](#overview)
+- [Core tactical philosophy](#core-tactical-philosophy)
+- [How it works](#how-it-works)
+- [Install it for your community](#install-it-for-your-community)
+- [Configuration reference](#configuration-reference)
+- [API reference](#api-reference)
+- [Telemetry contract](#telemetry-contract)
+- [Project structure](#project-structure)
+- [Testing](#testing)
+- [Project status](#project-status)
+- [License and terms of use](#license-and-terms-of-use)
+
+---
+
 ## Overview
 
-**Frontline Suite** is a dynamic, doctrine-accurate real-time spatial intelligence engine and tactical campaign map built for military simulation communities. Fully compatible with both **Player-vs-Player (PvP)** and **Player-vs-Environment (PvE)** environments across **Arma 3** and **Arma Reforger**, its engine-agnostic architecture is designed to seamlessly expand to titles like **Squad**.
+**Frontline Suite** is a real-time spatial intelligence engine and tactical campaign map for military simulation communities. It works in both **PvP** and **PvE** on **Arma 3** and **Arma Reforger**, and its engine-agnostic telemetry contract is designed to extend to titles like **Squad**.
 
-Frontline Suite bridges the gap between active dedicated game servers, Discord communities, and web Tactical Operations Center (TOC) dashboards. Traditional "live-map" trackers ruin tactical gameplay by acting as arcade-style out-of-game radar—exposing exact player icons, inviting stream-sniping, and trivializing reconnaissance. Frontline Suite solves this by modeling battlefield awareness through the lens of **realistic military intelligence (G-2 / S-2)**: processing raw combat events, terrain elevation, and sector control into **Suspected Areas of Operations (AOs)**, **time-decaying contact confidence**, **Conflict Intensity Indicators**, and **doctrinal FLOT (Forward Line of Own Troops) vectors**.
+Traditional "live map" trackers act as an out-of-game radar: they expose exact player icons, invite stream-sniping and make reconnaissance pointless. Frontline Suite takes the opposite approach and models the battlefield the way a real intelligence staff (**G-2 / S-2**) would. Raw combat events, terrain elevation and sector control become:
 
----
+- **Suspected Areas of Operations (AOs)** that grow with fighting and fade as reports go stale
+- A doctrinal, straight-line **FLOT** (Forward Line of Own Troops)
+- **Encirclement pockets**, drawn only when a force is genuinely cut off
+- **Hot zones** reported as MGRS grid references
 
-## Core Tactical Philosophy & Mechanics
-
-* **Zero Live Player Tracking (Anti-Meta Design):** Exact player coordinates are never stored long-term or rendered on client maps. Reconnaissance gameplay and operational security (OPSEC) remain completely intact.
-* **Probabilistic Suspected Areas of Operations (AO):** Enemy and friendly presences are calculated and displayed as generalized threat polygons based on recent engagement reports, physical casualties, firemissions, or radio chatter. If a squad member is eliminated or calls out contact, the map reflects a suspected threat zone—expanding with combat intensity and decaying exponentially over time as intelligence grows stale, mirroring how opposing forces realistically deduce battlefield presence.
-* **US Doctrine Frontlines (FLOT Geometry):** Battle lines are rendered realistically using clean, straight-line military vectors separating opposing sector control centroids across the theater of operations (simulating a formal *Forward Line of Own Troops*). Lines do not warp loosely into chaotic organic blobs—forming closed encirclement pockets only when a unit or strategic location is genuinely cut off.
-* **Conflict Intensity Indicators:** Areas experiencing sustained, heavy fire or high casualty volume generate localized map effects and heat focal points, highlighting decisive engagements without pinpointing exact defensive structures or individual entrenchments.
-* **Deterministic & Update-Proof Ingest:** Decoupled from fragile game-version memory offsets or hardcoded external map packs. Terrain elevation, grid references, and world bounds are dynamically sampled directly from the running game server at mission initialization.
-* **Non-Blocking Server Footprint:** Game-side plugins batch and flush combat telemetry asynchronously over local/REST IPC, ensuring zero impact on dedicated server FPS or simulation tick rate.
+Your community sees it on a web Tactical Operations Center (TOC) map and inside Discord.
 
 ---
 
-## Platform Features
+## Core tactical philosophy
 
-* **Multi-Platform Delivery:** View shifting frontlines via an interactive web-based campaign map interface or directly inside your community's Discord server via automated SITREP image updates and slash commands (`/sitrep`, `/grid`, `/sector`).
-* **Hybrid AI & Player Support:** Seamlessly processes events generated by both human players and polled AI units, making it ideal for asymmetric insurgencies, dynamic liberation campaigns, or traditional PvP matches.
-* **Engineered for Performance:** Powered by a high-performance Python spatial data engine utilizing vector geometry (`Shapely` / `SciPy`) to calculate battle line fluctuations dynamically without degrading game server performance.
+| Principle | What it means in practice |
+| --- | --- |
+| **Zero live player tracking** | Exact coordinates never leave the game server. Every position is rounded to the nearest **25 m** and stripped to `BLUFOR`, `OPFOR` or `INDEP` before it is sent. No names, no unit icons, ever. |
+| **Probabilistic suspected AOs** | Gunfire, casualties and sector captures are clustered into generalized threat zones. A zone expands with combat intensity and decays exponentially as the intelligence ages. |
+| **US-doctrine frontlines** | The FLOT is a set of clean, straight military vectors separating opposing control points, not an organic blob. A few stray shots behind the lines do not move it. |
+| **Conflict intensity** | Sustained heavy fighting is highlighted as a hot zone with an 8-digit MGRS grid, without pinpointing individual positions. |
+| **Update-proof ingest** | No memory offsets, no hardcoded map files. See [below](#update-proof-by-design). |
+| **Non-blocking footprint** | Plugins queue events in memory and flush one asynchronous batch every 5 seconds, so server FPS and tick rate are untouched. |
 
----
+### Update-proof by design
 
-## System Architecture & Data Flow
+Frontline Suite avoids the things that usually break when the game or the server updates: memory pointers, undocumented engine structures, hardcoded map class names, external `.wrp` / `.png` map files and heavy scripted loops.
 
-<pre>
-┌─────────────────────────────────────┐
-│   Game Server (Arma 3 / Reforger)   │
-│  • World Metadata & Elevation Scan  │
-│  • Combat & Sector Event Batching   │
-└──────────────────┬──────────────────┘
-                   │ Asynchronous JSON POST (5s Tick)
-                   ▼
-┌─────────────────────────────────────┐
-│   FastAPI Ingest & Spatial Engine   │
-│  • Pydantic Schema Validation       │
-│  • Time-Decay & KDE Heat Clustering │
-│  • Voronoi / Straight-Line FLOT     │
-│  • Headless Map Image Renderer      │
-└─────────┬──────────────────┬────────┘
-          │                  │
-          ▼                  ▼
-┌───────────────────┐ ┌─────────────────────────────┐
-│ Web TOC Dashboard │ │ Discord Intelligence Bot    │
-│ • Interactive Map │ │ • Automated SITREP Embeds   │
-│ • Vector FLOTs    │ │ • Rendered Tactical Overlays│
-│ • Replay Scrubbing│ │ • /grid & /sector Commands  │
-└───────────────────┘ └─────────────────────────────┘
-</pre>
+Instead, at mission start the game server sweeps the terrain height every 100 metres across the whole world (`getTerrainHeightASL` in Arma 3, `GetSurfaceY` in Reforger) and posts that grid once to `/api/v1/theater/init`. The backend turns it into a topographic contour and hillshade map automatically. Whether your community runs Altis, Everon or a 40 GB Workshop terrain, the whole map is drawn on day one with zero configuration.
 
-### Operational Pipeline
-1. **Game Server Telemetry Ingest:** Lightweight server-side plugins (`SQF` / `Enfusion`) capture world metadata on startup and send batched JSON payloads via asynchronous `POST` requests whenever combat, casualty, or sector events occur.
-2. **FastAPI Spatial & FLOT Engine:** Receives telemetry, applies exponential time-decay to stale contacts, clusters active engagements into Suspected AOs, calculates deterministic straight-line FLOT vectors, and serves clean GeoJSON state alongside rendered tactical map images.
-3. **Web TOC Dashboard:** Polls or streams the computed GeoJSON coordinates to draw interactive vector frontlines, AO polygons, conflict intensity heat zones, and historical timeline replays on a campaign map.
-4. **Discord Intelligence Bot:** Queries the backend on a scheduled tick or via user slash commands to output text-based MGRS grid coordinate SITREPs paired with headless-rendered tactical map overlays.
+Anti-cheat happens at the source. Before anything leaves the game server, coordinates are rounded (`round(x / 25) * 25`) and identities are reduced to a side. Even someone sniffing the traffic finds no exact player position, because by that point it no longer exists.
 
 ---
 
-## Telemetry Payload Contract
+## How it works
 
-Game plugins emit normalized, engine-agnostic JSON payloads so the spatial engine remains completely independent of the underlying simulator.
+```mermaid
+flowchart TD
+    G["<b>Game server</b> (Arma 3 / Arma Reforger)<br/>terrain sweep at mission start<br/>combat and sector events, rounded to 25 m"]
+    B["<b>FastAPI spatial and FLOT engine</b><br/>schema validation, time decay<br/>DBSCAN suspected AOs, Voronoi FLOT<br/>headless map renderer"]
+    W["<b>Web TOC dashboard</b><br/>React + Leaflet<br/>layers, timeline rewind, grid lookup"]
+    D["<b>Discord bot</b><br/>/sitrep, /grid<br/>scheduled SITREP with map image"]
+    G -- "asynchronous JSON POST, every 5 s" --> B
+    B -- "GeoJSON state" --> W
+    B -- "state + map.png" --> D
+```
 
-### 1. Theater Initialization (`POST /api/v1/theater/init`)
-Sent once on mission start so the engine dynamically learns map dimensions, grid systems, and terrain elevation without requiring external map files.
+1. **Game plugin.** A lightweight server-side plugin sweeps terrain elevation at mission start, then reports three kinds of event: `CONTACT_FIRE`, `CASUALTY` and `SECTOR_CAPTURE`.
+2. **Spatial engine.** The backend applies time decay (half-lives of 10 minutes for gunfire, 25 minutes for casualties, 4 hours for captures), clusters reports into suspected AOs, derives the FLOT from Voronoi boundaries between opposing control points and straightens it with Douglas-Peucker simplification.
+3. **Web TOC dashboard.** An interactive map with toggleable layers, a two-hour timeline rewind and click-anywhere grid assessment.
+4. **Discord bot.** `/sitrep` posts the rendered map with a written summary, `/grid` reports on a single grid square, and an optional scheduled SITREP posts every 15 minutes.
 
-<pre>
+A plain-language walkthrough of every component is in [`docs/HOW-IT-WORKS.md`](docs/HOW-IT-WORKS.md).
+
+---
+
+## Install it for your community
+
+You need three things: the **backend** running somewhere your game server can reach, the **game plugin** on your server, and optionally the **Discord bot**.
+
+> Please read the [terms of use](#license-and-terms-of-use) first. Running Frontline Suite for your own non-commercial community is permitted; redistributing it is not. Communities with 200 or more members, and commercial communities, must ask permission first, and a small one-time fee applies.
+
+### 1. Try it on your own machine (5 minutes)
+
+This replays a scripted battle through the real API so you can see the result before touching a game server.
+
+**With Docker** (Windows, macOS or Linux):
+
+```bash
+git clone https://github.com/LuiyTheNinja/frontline-suite.git
+cd frontline-suite
+docker compose up --build -d
+docker compose exec backend python tests/replay_simulator.py
+```
+
+Open <http://localhost:8080> for the web map, or <http://localhost:8000/api/v1/theater/us-east-01/map.png> for the picture the bot would post. On Windows, double-clicking `verify.cmd` runs the same steps and writes a report.
+
+<details>
+<summary><b>Without Docker</b> (Python 3.11 to 3.13)</summary>
+
+On Windows, double-click `run-local.cmd`. On any system:
+
+```bash
+cd frontline-suite/backend
+python -m venv .venv
+source .venv/bin/activate            # Windows: .venv\Scripts\activate
+pip install -r requirements.txt
+export FLS_SERVER_TOKENS="us-east-01:dev-token-change-me"   # PowerShell: $env:FLS_SERVER_TOKENS = "..."
+uvicorn app.main:app --port 8000
+# in a second terminal, same environment:
+python tests/replay_simulator.py
+```
+
+To have the backend serve the web map itself at <http://localhost:8000>, build it once with Node 20 or newer: `cd frontend && npm install && npm run build`.
+
+</details>
+
+### 2. Host the backend
+
+Any machine works as long as your game server can reach it over the network. A small Linux VPS with Docker and about 1 GB of memory is enough.
+
+```bash
+git clone https://github.com/LuiyTheNinja/frontline-suite.git
+cd frontline-suite
+cp .env.example .env
+```
+
+Edit `.env`:
+
+```ini
+# one entry per game server: server_id:token (comma separated for several)
+FLS_SERVER_TOKENS=my-server-01:PASTE-A-LONG-RANDOM-TOKEN-HERE
+# let other machines (your game server, your players' browsers) reach it
+FLS_BIND=0.0.0.0
+```
+
+Generate a token with `python -c "import secrets; print(secrets.token_urlsafe(32))"`, then start it:
+
+```bash
+docker compose up --build -d
+```
+
+| Port | What | Who needs to reach it |
+| --- | --- | --- |
+| `8000` | API (ingest and read) | your game server, the Discord bot |
+| `8080` | Web TOC dashboard | your community's browsers |
+
+**Before you expose it to the internet:**
+
+- Never keep the default `dev-token-change-me`.
+- Put an HTTPS reverse proxy (Caddy, nginx, Cloudflare) in front. Over plain `http://` the token travels unencrypted.
+- Read endpoints are open by design: anyone who can reach the address sees the blurred intelligence picture. Keep it behind your own login or VPN if you want it private.
+- There is no per-visitor rate limit built in; let the reverse proxy handle that.
+
+### 3. Connect your game server
+
+<details open>
+<summary><b>Arma Reforger</b></summary>
+
+The plugin is a Workbench addon in [`game-plugins/reforger-enfusion/FrontlineSuite`](game-plugins/reforger-enfusion). It starts itself on every scenario, so there is nothing to place in the world, and it does nothing on clients. BattlEye can stay enabled.
+
+1. Install **Arma Reforger Tools** from Steam (Library, *Tools*).
+2. In the Tools choose **Add Existing**, open `FrontlineSuite/addon.gproj`, and publish it with **Workbench > Publish Project**.
+3. Add the published mod to your server's mod list.
+4. On the server, create `<profile folder>/FrontlineSuite/config.json`:
+
+   ```json
+   {
+     "api_url": "https://your-backend.example.com/",
+     "server_id": "my-server-01",
+     "server_token": "THE-TOKEN-FROM-YOUR-.env",
+     "blufor_faction_keys": "US",
+     "opfor_faction_keys": "USSR",
+     "indep_faction_keys": "FIA"
+   }
+   ```
+
+5. Restart the server. A healthy start prints these lines in the server console:
+
+   ```text
+   [FrontlineSuite] Active. server_id=my-server-01 backend=https://your-backend.example.com/
+   [FrontlineSuite] World size: map says 12800.0 m, bounding box says ..., using 12800.0 m.
+   [FrontlineSuite] Sweeping terrain: <world>, 12800.0 m, 129 x 129 samples.
+   [FrontlineSuite] Terrain uploaded. The backend can now draw <world>.
+   [FrontlineSuite] First telemetry batch accepted by the backend. Everything is working.
+   ```
+
+The token lives only in the server's profile folder, never inside the published mod. Full walkthrough, a local test that needs no dedicated server, and troubleshooting: [`game-plugins/reforger-enfusion/README.md`](game-plugins/reforger-enfusion/README.md).
+
+</details>
+
+<details>
+<summary><b>Arma 3</b></summary>
+
+Arma 3 scripts cannot make web requests, so the plugin has two parts: a mission script that writes marker lines to the server log, and a small forwarder that runs next to the server and posts them. No extension DLL is involved.
+
+1. Copy [`game-plugins/arma3-sqf/fn_init.sqf`](game-plugins/arma3-sqf/fn_init.sqf) into your mission folder and add to `init.sqf`:
+
+   ```sqf
+   FLS_serverId = "my-server-01";
+   [] execVM "fn_init.sqf";
+   ```
+
+2. On the server machine, start the forwarder (Python 3.9 or newer, no packages needed):
+
+   ```bash
+   python rpt_forwarder.py --rpt-dir "C:\path\to\server\profile" --api https://your-backend.example.com --token THE-TOKEN-FROM-YOUR-.env
+   ```
+
+3. Start the mission. The forwarder prints `map sent: <terrain> N x N elevation samples`, then `sent N events` as fighting happens.
+
+Sector captures are picked up automatically from vanilla *Sector* modules. From any other framework call `[getPos _flag, west] call FLS_fnc_reportSector;`. Details, Linux usage and a quick local test: [`game-plugins/arma3-sqf/README.md`](game-plugins/arma3-sqf/README.md).
+
+</details>
+
+### 4. Add the Discord bot (optional)
+
+1. Create an application and bot at <https://discord.com/developers/applications>, copy its token, and invite it to your server with the `bot` and `applications.commands` scopes.
+2. Add to `.env`:
+
+   ```ini
+   DISCORD_TOKEN=your-bot-token
+   DISCORD_GUILD_ID=your-discord-server-id
+   SITREP_CHANNEL_ID=channel-for-the-automatic-sitrep
+   FLS_SERVER_ID=my-server-01
+   ```
+
+3. Start it with `docker compose --profile discord up --build -d`, then type `/sitrep`.
+
+| Command | Result |
+| --- | --- |
+| `/sitrep` | Rendered tactical map plus hot zones, suspected AOs, FLOT length and pockets |
+| `/grid 0482 0619` | What is known about one grid square: activity, elevation, distance to the FLOT |
+| *(automatic)* | A SITREP every `SITREP_INTERVAL_MIN` minutes. When all is quiet it says so once, then stays silent |
+
+### 5. Check that it is working
+
+- <http://your-backend:8000/api/v1/theaters> lists your `server_id` with `"terrain_ready": true` shortly after mission start.
+- The web map shows your terrain with contour lines. After the first firefight, loops appear around it.
+- With two opposing sides holding sectors or fighting, a FLOT is drawn between them.
+
+---
+
+## Configuration reference
+
+Backend and bot settings are environment variables, normally set in `.env`.
+
+| Variable | Default | Purpose |
+| --- | --- | --- |
+| `FLS_SERVER_TOKENS` | *(none: all writes refused)* | `server_id:token` pairs, comma separated. Use `*` as the server id for a token that may write to any server |
+| `FLS_BIND` | `127.0.0.1` | Interface the Docker ports listen on. `0.0.0.0` for other machines |
+| `FLS_CORS_ORIGINS` | `*` | Browser origins allowed to call the API directly |
+| `FLS_DB_PATH` | `/data/frontline.db` in Docker | SQLite database file |
+| `FLS_WEB_DIR` | `frontend/dist` | Built web map for the backend to serve itself (non-Docker runs) |
+| `DISCORD_TOKEN` | | Bot token |
+| `DISCORD_GUILD_ID` | | Register slash commands instantly in one Discord server |
+| `SITREP_CHANNEL_ID` | | Channel for the automatic SITREP. Empty disables it |
+| `SITREP_INTERVAL_MIN` | `15` | Minutes between automatic SITREPs |
+| `FLS_SERVER_ID` | `us-east-01` | Which game server the bot reports on |
+
+Engine tuning (half-lives, cluster radius, FLOT straightness, pocket threshold) lives at the top of [`backend/app/engine/flot.py`](backend/app/engine/flot.py).
+
+---
+
+## API reference
+
+Interactive documentation is served at `/docs` on the backend.
+
+| Method | Endpoint | Auth | Purpose |
+| --- | --- | --- | --- |
+| `POST` | `/api/v1/theater/init` | `X-Server-Token` | Terrain grid and world metadata, once per mission. Starts a fresh battle |
+| `POST` | `/api/v1/telemetry/events` | `X-Server-Token` | Batched combat events |
+| `GET` | `/api/v1/theater/{server_id}/state` | open | GeoJSON: `suspected_aos`, `flot_vectors`, `hot_zones`, `sectors`. Optional `?at=` rewind |
+| `GET` | `/api/v1/theater/{server_id}/map.png` | open | 1200 x 1200 tactical map with contours, 1 km grid, AOs, FLOT and DTG header |
+| `GET` | `/api/v1/theater/{server_id}/basemap.png` | open | Terrain only, for the web map |
+| `GET` | `/api/v1/theater/{server_id}/grid/{grid}` | open | Assessment of one MGRS grid square |
+| `GET` | `/api/v1/theaters` | open | Known game servers |
+| `GET` | `/healthz` | open | Liveness check |
+
+---
+
+## Telemetry contract
+
+Plugins emit normalized, engine-agnostic JSON, so the spatial engine is independent of the simulator. The full schema is in [`docs/telemetry-schema-v1.json`](docs/telemetry-schema-v1.json).
+
+**Theater initialization**, sent once at mission start:
+
+```json
 {
   "server_id": "us-east-01",
   "theater": "Everon",
@@ -93,60 +314,119 @@ Sent once on mission start so the engine dynamically learns map dimensions, grid
     "heights": [[12.4, 15.1, 18.0], [14.2, 22.8, 31.5]]
   }
 }
-</pre>
+```
 
-### 2. Combat Telemetry Tick (`POST /api/v1/telemetry/events`)
-Batched every 5 seconds with quantized coordinates for anti-cheat safety.
+Large terrains can be uploaded in slices with the optional `row_offset` and `total_rows` fields.
 
-<pre>
+**Combat telemetry**, batched every 5 seconds with quantized coordinates:
+
+```json
 {
   "server_id": "us-east-01",
   "timestamp_utc": "2026-12-04T22:00:00Z",
   "events": [
-    { "type": "CONTACT_FIRE", "faction": "OPFOR", "pos": [4820.5, 6190.2], "weight": 0.6 },
-    { "type": "CASUALTY", "faction": "BLUFOR", "pos": [4895.0, 6140.8], "weight": 0.9 },
-    { "type": "SECTOR_CAPTURE", "faction": "BLUFOR", "pos": [5100.0, 5900.0], "weight": 1.0 }
+    { "type": "CONTACT_FIRE", "faction": "OPFOR", "pos": [4825, 6200], "weight": 0.6 },
+    { "type": "CASUALTY", "faction": "BLUFOR", "pos": [4900, 6150], "weight": 0.9 },
+    { "type": "SECTOR_CAPTURE", "faction": "BLUFOR", "pos": [5100, 5900], "weight": 1.0 }
   ]
 }
-</pre>
+```
+
+Unknown fields are rejected, positions are snapped to the 25 m lattice again on arrival, and faded reports are deleted, so the database never becomes a long-term record of where players were.
 
 ---
 
-## Project Structure
+## Project structure
 
-<pre>
+```text
 frontline-suite/
-├── backend/                  # Python FastAPI engine, spatial logic, and headless map renderer
+├── docker-compose.yml           # backend + web map (+ Discord bot with --profile discord)
+├── .env.example                 # every setting, with comments
+├── run-local.cmd / verify.cmd   # one-click Windows launchers (plain Python / Docker)
+├── backend/
 │   ├── app/
-│   │   ├── api/              # FastAPI ingest & GeoJSON query endpoints
-│   │   ├── engine/           # FLOT vector math, AO clustering, time-decay models
-│   │   ├── renderer/         # Headless Pillow/Matplotlib tactical map & overlay generator
-│   │   └── models/           # Strict Pydantic telemetry & spatial schemas
-│   └── tests/                # Deterministic replay & vector geometry test suites
-├── discord-bot/              # Discord bot for scheduled SITREPs & /grid slash commands
-├── frontend/                 # Web TOC dashboard UI and interactive vector map rendering assets
-└── game-plugins/             # Dedicated game server ingest scripts (Arma 3 SQF / Reforger Enfusion)
-</pre>
+│   │   ├── main.py              # FastAPI app, token auth, all endpoints
+│   │   ├── database.py          # async SQLite (WAL) persistence
+│   │   ├── models/schemas.py    # strict Pydantic v2 telemetry and GeoJSON models
+│   │   ├── engine/flot.py       # time decay, DBSCAN AOs, Voronoi + Douglas-Peucker FLOT
+│   │   ├── engine/mgrs.py       # world coordinates to MGRS grid references
+│   │   └── renderer/map_painter.py   # headless Matplotlib/Pillow tactical map
+│   └── tests/                   # replay simulator and automated tests
+├── discord-bot/bot.py           # /sitrep, /grid and the scheduled SITREP
+├── frontend/src/App.jsx         # React + Leaflet TOC dashboard
+├── game-plugins/
+│   ├── arma3-sqf/               # fn_init.sqf + rpt_forwarder.py
+│   └── reforger-enfusion/       # FrontlineSuite Workbench addon
+└── docs/                        # HOW-IT-WORKS.md, telemetry schema, screenshots
+```
 
 ---
 
-## Licensing, Proprietary Notice & Terms of Access
+## Testing
 
-**Copyright © 2026 James Cooper. All Rights Reserved.**
+```bash
+# automated tests: API, validation, auth, spatial maths
+docker compose exec backend pytest -q
 
-### Proprietary Status & Intent
-This repository and its contents are the sole intellectual property of the author (**James Cooper**). The codebase, documentation, assets, and system architecture are designed, hosted, and maintained exclusively as a **professional portfolio demonstration** and for technical evaluation.
+# a whole scripted battle through the real HTTP API, with 12 doctrine checks
+docker compose exec backend python tests/replay_simulator.py
 
-This software is provided **"as-is"** solely for professional review and evaluation. No license—express or implied—is granted for modification, redistribution, cloning, or active production employment.
+# the same battle streamed in real time, to watch the map evolve
+docker compose exec backend python tests/replay_simulator.py --mode live
+```
 
-### Legal Declarations
+The simulator is deterministic: the same seed produces the same island and the same battle every time, which makes it useful for tuning FLOT geometry and decay timers without a live server.
 
-1. **Copyright Protection:** Pursuant to Title 17 of the United States Code (U.S. Copyright Law) and the Berne Convention for the Protection of Literary and Artistic Works, original authorship in software is protected immediately upon creation. All rights—including but not limited to the source code, spatial algorithms, system architecture, accompanying scripts, and configuration logic—are strictly reserved by the copyright holder.
-2. **GitHub Terms of Service (ToS) Compliance:** In accordance with Section D.5 of the GitHub Terms of Service, hosting this repository publicly grants other users the right to view and fork this repository through GitHub's native interface for personal inspection and interaction only. However, public hosting does not grant any broad software license or implicit transfer of rights. Users may not clone, compile, or distribute this software outside of the GitHub environment for external or commercial deployment.
-3. **Prohibited Actions:** Without explicit, prior written authorization from the copyright holder, third parties are strictly banned from:
-   * **Redistribution:** Copying, mirroring, republishing, or hosting this codebase (or portions thereof) on secondary public or private platforms.
-   * **Commercial & Production Exploitation:** Utilizing this codebase, its methodology, or its design patterns for corporate profit, enterprise integration, monetization, or live deployment on public/private game servers.
-   * **Plagiarism & Sublicensing:** Claiming this project, its underlying logic, or its automation structures as original work for academic, professional, or interview evaluations.
-  
+---
 
-This project aims to be avoid being broken by Bohemia, server, and Arma Reforger game updates, by being utilizing deterministic architecture, this is acheived by avoiding dependencies on memory pointers, and engine stuct updates that aren't documented well. Also avoided are hardcoded map classnames or external .wrp / .png map files. Finally, Heavy SQG loops that generally choke when engine scheduling occurs are proactively avoided. Instead, at initServer.sqf in Arma 3, or SCR_BaseGameMode in Reforger, at Mission Start, the server sweeps getTerrainHeightsASL / GetSurfaceY every 100 metres aross WorldSize and POSTs that matrix once to api/v1/theater/init. The Python backend then turns that elevation array into a topographic contour & hillshade PNG automatically. Thus, whether your community runs Altis, Everone, or a 40 GB Custom Workshop terrain, your system draws the entire map on day one with zero configuration. Anti-Cheat is also acheived at the source via Edge Quantization - Before leaving the game server, coordinates are rounded to the nearest 25 meters (round(x / 25) * 25) and unit identities are stripped down to BLUFOR, OPFOR, or INDEP. Even if someone packet-sniffs your HTTP traffic, exact player coordinates no longer exist by this step. 
+## Project status
+
+| Component | Status |
+| --- | --- |
+| Backend, spatial engine, map renderer | 54 automated tests on Python 3.11, 3.12 and 3.13, randomized fuzzing of the engine, load tested with 40 concurrent viewers |
+| Web TOC dashboard | Verified in a browser, including backend outage and recovery |
+| Discord bot | Command handlers verified against the backend |
+| Arma 3 log forwarder | Verified against emulated server logs, including outages and restarts |
+| Docker images | Compose file and nginx config validated; first full image build pending |
+| Arma Reforger plugin | Checked against the 1.7 script sources; in-engine verification in progress |
+| Arma 3 plugin | Passes static analysis against the v2.22 command reference; in-engine verification pending |
+| Squad | Planned |
+
+If you install it and something does not match this README, please open an issue with the console lines that start with `[FrontlineSuite]` (Reforger) or `FLS|` (Arma 3).
+
+---
+
+## License and terms of use
+
+**Copyright © 2026 James Cooper. All rights reserved.**
+
+Frontline Suite is **source-available, not open source**. The code, documentation, assets and system architecture remain the sole intellectual property of the author. The full terms are in [`LICENSE`](LICENSE); in short:
+
+**You may**
+
+- Download, install and run Frontline Suite on game servers and infrastructure that you operate for a **non-commercial gaming community of fewer than 200 members**.
+- Change its configuration and make private modifications needed for your own deployment.
+- Build the game plugins from this repository for your own servers. Where a platform requires it (for example the Arma Reforger Workshop), you may upload the unmodified plugin solely so your own servers can load it, keeping the original name and credit.
+- View and fork the repository on GitHub as its Terms of Service provide.
+
+**Larger and commercial communities**
+
+Communities with **200 or more members**, and communities of any size that operate commercially (for example monetized servers, paid memberships or perks, or sponsored and partnered servers), **must request permission before deploying Frontline Suite**. Permission comes with a **one-time license fee** based on community size:
+
+| Community size | One-time fee |
+| --- | --- |
+| Fewer than 200 members | Free |
+| 200 to 500 members | $5 USD |
+| More than 500 members | $10 USD |
+
+Community size is the total member count of the community's Discord server at the time of the request (or of its main community platform, if it does not use Discord).
+
+**How to request permission.** Open a [permission request](https://github.com/LuiyTheNinja/frontline-suite/issues/new/choose) on this repository before you install it. Include your community's name, its Discord member count, and a way to reach you: your Discord username, an email address and/or a phone number (United States only). Issues are public, so only post contact details you are comfortable sharing; a Discord username is enough to start.
+
+**You may not, without prior written permission**
+
+- **Redistribute it:** republish, mirror, re-host or re-upload this codebase or any substantial part of it, modified or not, other than as allowed above.
+- **Use it commercially:** sell it, offer it as a paid or hosted service, integrate it into a commercial product, or run it for a community of 200 or more members or a commercial community without the permission described above.
+- **Misrepresent it:** remove copyright notices, or present the project, its logic or its design as your own work, including for academic, professional or interview purposes.
+
+The software is provided **"as is"**, without warranty of any kind. For any use not covered here, open an issue on this repository to ask.

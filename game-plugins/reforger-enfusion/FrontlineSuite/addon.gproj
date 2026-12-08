@@ -1,0 +1,8 @@
+GameProject {
+ ID "FrontlineSuite"
+ GUID "514D99B59617DFD0"
+ TITLE "Frontline Suite Telemetry"
+ Dependencies {
+  "58D0FB3206B6F859"
+ }
+}

@@ -1,1 +1,25 @@
+# secrets
+.env
 
+# python
+__pycache__/
+*.pyc
+.pytest_cache/
+.venv/
+
+# local data
+backend/data/
+*.db
+*.db-wal
+*.db-shm
+sitrep_map.png
+
+# node
+node_modules/
+frontend/dist/
+
+# output of verify.cmd
+verify-report.txt
+
+# Arma Reforger Workbench cache
+resourceDatabase.rdb

@@ -1,1 +1,83 @@
+Frontline Suite - Source-Available License
 
+Copyright (c) 2026 James Cooper. All rights reserved.
+
+Frontline Suite (the "Software") is source-available, not open source. The
+Software, including its source code, documentation, assets and system
+architecture, remains the sole intellectual property of the copyright holder.
+Rights not expressly granted below are reserved.
+
+1. Permitted use
+
+   Subject to the conditions in this license, you may:
+
+   a. Download, install and run the Software on game servers and
+      infrastructure that you operate for a non-commercial gaming community
+      of fewer than 200 members.
+
+   b. Change the Software's configuration and make private modifications
+      needed for your own deployment.
+
+   c. Build the game plugins contained in the Software for use on your own
+      servers. Where a distribution platform requires an upload for your
+      servers to load a plugin (for example the Arma Reforger Workshop), you
+      may upload the unmodified plugin solely for that purpose, keeping its
+      original name and credit to the copyright holder.
+
+   d. View and fork the repository on GitHub as provided by the GitHub Terms
+      of Service.
+
+2. Larger and commercial communities
+
+   Section 1 does not apply to communities with 200 or more members, or to
+   communities of any size that operate commercially (for example monetized
+   servers, paid memberships or perks, or sponsored and partnered servers).
+   Such communities must obtain written permission from the copyright holder
+   before deploying the Software. Permission is granted at the copyright
+   holder's discretion and requires payment of a one-time license fee based
+   on community size:
+
+      Fewer than 200 members      no fee
+      200 to 500 members          5 US dollars
+      More than 500 members       10 US dollars
+
+   Community size means the total member count of the community's Discord
+   server at the time of the request, or of its main community platform if
+   it does not use Discord. The same measure applies to the member limit in
+   section 1.
+
+   Requests are made through the project's GitHub repository and must
+   include the community's name, its member count, and a way to contact the
+   requester: a Discord username, an email address and/or, for requesters
+   in the United States, a phone number.
+
+3. Restrictions
+
+   Without prior written permission from the copyright holder, you may not:
+
+   a. Redistribute the Software: republish, mirror, re-host or re-upload the
+      Software or any substantial part of it, modified or unmodified, other
+      than as permitted in section 1.
+
+   b. Use the Software commercially: sell it, offer it as a paid or hosted
+      service, integrate it into a commercial product, or deploy it for a
+      community described in section 2.
+
+   c. Misrepresent the Software: remove or alter copyright notices, or
+      present the Software, its logic or its design as your own work,
+      including for academic, professional or interview purposes.
+
+4. No warranty
+
+   THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
+   IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
+   FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT. IN NO EVENT SHALL THE
+   COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY ARISING
+   FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR ITS USE.
+
+5. Termination
+
+   These permissions end automatically if you breach this license.
+
+For any use not covered here, contact the copyright holder by opening an
+issue on the project's GitHub repository.

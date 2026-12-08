@@ -1,0 +1,52 @@
+# Frontline Suite - whole stack on one machine.
+#
+#   docker compose up --build                       backend + web map
+#   docker compose exec backend python tests/replay_simulator.py
+#   docker compose --profile discord up --build     ... plus the Discord bot
+#
+# Web map:  http://localhost:8080      API docs:  http://localhost:8000/docs
+
+name: frontline-suite
+
+services:
+  backend:
+    build: ./backend
+    environment:
+      # server_id:token pairs, comma separated. CHANGE THE TOKEN before a
+      # real game server talks to this.
+      FLS_SERVER_TOKENS: ${FLS_SERVER_TOKENS:-us-east-01:dev-token-change-me}
+      FLS_CORS_ORIGINS: ${FLS_CORS_ORIGINS:-*}
+    volumes:
+      - fls-data:/data
+    ports:
+      # 127.0.0.1 = only this computer can reach it. Set FLS_BIND=0.0.0.0
+      # in .env when a game server on another machine must post here.
+      - "${FLS_BIND:-127.0.0.1}:8000:8000"
+    restart: unless-stopped
+
+  frontend:
+    build: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    ports:
+      - "${FLS_BIND:-127.0.0.1}:8080:80"
+    restart: unless-stopped
+
+  discord-bot:
+    profiles: ["discord"]
+    build: ./discord-bot
+    environment:
+      DISCORD_TOKEN: ${DISCORD_TOKEN:-}
+      DISCORD_GUILD_ID: ${DISCORD_GUILD_ID:-}
+      SITREP_CHANNEL_ID: ${SITREP_CHANNEL_ID:-}
+      SITREP_INTERVAL_MIN: ${SITREP_INTERVAL_MIN:-15}
+      FLS_API_URL: http://backend:8000
+      FLS_SERVER_ID: ${FLS_SERVER_ID:-us-east-01}
+    depends_on:
+      backend:
+        condition: service_healthy
+    restart: on-failure
+
+volumes:
+  fls-data:

@@ -1,7 +1,14 @@
-fastapi>=0.110.0
-uvicorn>=0.28.0
-discord.py>=2.3.2
-shapely>=2.0.3
-scipy>=1.12.0
-numpy>=1.26.4
-pydantic>=2.6.4
+# One set of versions, tested on Python 3.11, 3.12 and 3.13 (December 2026).
+fastapi==0.165.2
+uvicorn[standard]==0.54.0
+aiosqlite==0.22.1
+pydantic==2.13.5
+numpy==2.4.6
+scipy==1.17.1
+scikit-learn==1.9.1
+shapely==2.2.0
+matplotlib==3.11.2
+pillow==13.0.0
+# test tools (kept in the image so "docker compose exec backend pytest" works)
+pytest==9.1.1
+httpx==0.29.0

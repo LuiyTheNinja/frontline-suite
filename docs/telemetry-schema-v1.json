@@ -1,1 +1,460 @@
-
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Frontline Suite telemetry contract v1",
+  "description": "Generated from backend/app/models/schemas.py. Regenerate after changing the models.",
+  "endpoints": {
+    "POST /api/v1/theater/init": {
+      "$defs": {
+        "ElevationSampleGrid": {
+          "additionalProperties": false,
+          "description": "Terrain heights sampled on a square lattice.\n\n``heights[row][col]``: ``row`` walks south -> north (the Y axis), ``col``\nwalks west -> east (the X axis). The sample for ``heights[r][c]`` was taken\nat world position ``(c * resolution_m, (row_offset + r) * resolution_m)``.\n\n``row_offset`` / ``total_rows`` are an optional extension that lets an\nengine with a small HTTP body limit (Arma Reforger: 1 MB) upload the grid\nin several slices. Leave them out to send the whole grid at once.",
+          "properties": {
+            "resolution_m": {
+              "exclusiveMinimum": 0,
+              "maximum": 1000,
+              "title": "Resolution M",
+              "type": "number"
+            },
+            "heights": {
+              "items": {
+                "items": {
+                  "type": "number"
+                },
+                "type": "array"
+              },
+              "maxItems": 1100,
+              "minItems": 1,
+              "title": "Heights",
+              "type": "array"
+            },
+            "row_offset": {
+              "default": 0,
+              "exclusiveMaximum": 1100,
+              "minimum": 0,
+              "title": "Row Offset",
+              "type": "integer"
+            },
+            "total_rows": {
+              "anyOf": [
+                {
+                  "maximum": 1100,
+                  "minimum": 1,
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "default": null,
+              "title": "Total Rows"
+            }
+          },
+          "required": [
+            "resolution_m",
+            "heights"
+          ],
+          "title": "ElevationSampleGrid",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "server_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Server Id",
+          "type": "string"
+        },
+        "theater": {
+          "maxLength": 64,
+          "minLength": 1,
+          "title": "Theater",
+          "type": "string"
+        },
+        "world_size_meters": {
+          "exclusiveMinimum": 0,
+          "maximum": 110000.0,
+          "title": "World Size Meters",
+          "type": "number"
+        },
+        "grid_format": {
+          "default": "MGRS_8",
+          "enum": [
+            "MGRS_6",
+            "MGRS_8",
+            "MGRS_10"
+          ],
+          "title": "Grid Format",
+          "type": "string"
+        },
+        "elevation_sample_grid": {
+          "$ref": "#/$defs/ElevationSampleGrid"
+        },
+        "server_token": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Server Token"
+        }
+      },
+      "required": [
+        "server_id",
+        "theater",
+        "world_size_meters",
+        "elevation_sample_grid"
+      ],
+      "title": "TheaterInit",
+      "type": "object"
+    },
+    "POST /api/v1/telemetry/events": {
+      "$defs": {
+        "TelemetryEvent": {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "enum": [
+                "CONTACT_FIRE",
+                "CASUALTY",
+                "SECTOR_CAPTURE"
+              ],
+              "title": "Type",
+              "type": "string"
+            },
+            "faction": {
+              "enum": [
+                "BLUFOR",
+                "OPFOR",
+                "INDEP"
+              ],
+              "title": "Faction",
+              "type": "string"
+            },
+            "pos": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "title": "Pos",
+              "type": "array"
+            },
+            "weight": {
+              "maximum": 1.0,
+              "minimum": 0.0,
+              "title": "Weight",
+              "type": "number"
+            }
+          },
+          "required": [
+            "type",
+            "faction",
+            "pos",
+            "weight"
+          ],
+          "title": "TelemetryEvent",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "server_id": {
+          "pattern": "^[A-Za-z0-9][A-Za-z0-9_.-]{0,63}$",
+          "title": "Server Id",
+          "type": "string"
+        },
+        "timestamp_utc": {
+          "anyOf": [
+            {
+              "format": "date-time",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Timestamp Utc"
+        },
+        "events": {
+          "items": {
+            "$ref": "#/$defs/TelemetryEvent"
+          },
+          "maxItems": 500,
+          "title": "Events",
+          "type": "array"
+        },
+        "server_token": {
+          "anyOf": [
+            {
+              "maxLength": 256,
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Server Token"
+        }
+      },
+      "required": [
+        "server_id",
+        "events"
+      ],
+      "title": "TelemetryBatch",
+      "type": "object"
+    },
+    "GET /api/v1/theater/{server_id}/state": {
+      "$defs": {
+        "Feature": {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Feature",
+              "default": "Feature",
+              "title": "Type",
+              "type": "string"
+            },
+            "id": {
+              "title": "Id",
+              "type": "string"
+            },
+            "geometry": {
+              "discriminator": {
+                "mapping": {
+                  "LineString": "#/$defs/LineStringGeometry",
+                  "Point": "#/$defs/PointGeometry",
+                  "Polygon": "#/$defs/PolygonGeometry"
+                },
+                "propertyName": "type"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/$defs/PointGeometry"
+                },
+                {
+                  "$ref": "#/$defs/LineStringGeometry"
+                },
+                {
+                  "$ref": "#/$defs/PolygonGeometry"
+                }
+              ],
+              "title": "Geometry"
+            },
+            "properties": {
+              "type": "object",
+              "additionalProperties": true,
+              "title": "Properties"
+            }
+          },
+          "required": [
+            "id",
+            "geometry",
+            "properties"
+          ],
+          "title": "Feature",
+          "type": "object"
+        },
+        "FeatureCollection": {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "FeatureCollection",
+              "default": "FeatureCollection",
+              "title": "Type",
+              "type": "string"
+            },
+            "features": {
+              "items": {
+                "$ref": "#/$defs/Feature"
+              },
+              "title": "Features",
+              "type": "array"
+            }
+          },
+          "required": [
+            "features"
+          ],
+          "title": "FeatureCollection",
+          "type": "object"
+        },
+        "LineStringGeometry": {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "LineString",
+              "default": "LineString",
+              "title": "Type",
+              "type": "string"
+            },
+            "coordinates": {
+              "items": {
+                "maxItems": 2,
+                "minItems": 2,
+                "prefixItems": [
+                  {
+                    "type": "number"
+                  },
+                  {
+                    "type": "number"
+                  }
+                ],
+                "type": "array"
+              },
+              "minItems": 2,
+              "title": "Coordinates",
+              "type": "array"
+            }
+          },
+          "required": [
+            "coordinates"
+          ],
+          "title": "LineStringGeometry",
+          "type": "object"
+        },
+        "PointGeometry": {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Point",
+              "default": "Point",
+              "title": "Type",
+              "type": "string"
+            },
+            "coordinates": {
+              "maxItems": 2,
+              "minItems": 2,
+              "prefixItems": [
+                {
+                  "type": "number"
+                },
+                {
+                  "type": "number"
+                }
+              ],
+              "title": "Coordinates",
+              "type": "array"
+            }
+          },
+          "required": [
+            "coordinates"
+          ],
+          "title": "PointGeometry",
+          "type": "object"
+        },
+        "PolygonGeometry": {
+          "additionalProperties": false,
+          "properties": {
+            "type": {
+              "const": "Polygon",
+              "default": "Polygon",
+              "title": "Type",
+              "type": "string"
+            },
+            "coordinates": {
+              "items": {
+                "items": {
+                  "maxItems": 2,
+                  "minItems": 2,
+                  "prefixItems": [
+                    {
+                      "type": "number"
+                    },
+                    {
+                      "type": "number"
+                    }
+                  ],
+                  "type": "array"
+                },
+                "type": "array"
+              },
+              "minItems": 1,
+              "title": "Coordinates",
+              "type": "array"
+            }
+          },
+          "required": [
+            "coordinates"
+          ],
+          "title": "PolygonGeometry",
+          "type": "object"
+        }
+      },
+      "additionalProperties": false,
+      "properties": {
+        "server_id": {
+          "title": "Server Id",
+          "type": "string"
+        },
+        "theater": {
+          "title": "Theater",
+          "type": "string"
+        },
+        "world_size_meters": {
+          "title": "World Size Meters",
+          "type": "number"
+        },
+        "grid_format": {
+          "title": "Grid Format",
+          "type": "string"
+        },
+        "crs": {
+          "default": "game-world-metres",
+          "title": "Crs",
+          "type": "string"
+        },
+        "generated_at_utc": {
+          "title": "Generated At Utc",
+          "type": "string"
+        },
+        "dtg": {
+          "title": "Dtg",
+          "type": "string"
+        },
+        "suspected_aos": {
+          "$ref": "#/$defs/FeatureCollection"
+        },
+        "flot_vectors": {
+          "$ref": "#/$defs/FeatureCollection"
+        },
+        "hot_zones": {
+          "$ref": "#/$defs/FeatureCollection"
+        },
+        "sectors": {
+          "$ref": "#/$defs/FeatureCollection"
+        },
+        "stats": {
+          "additionalProperties": true,
+          "title": "Stats",
+          "type": "object"
+        }
+      },
+      "required": [
+        "server_id",
+        "theater",
+        "world_size_meters",
+        "grid_format",
+        "generated_at_utc",
+        "dtg",
+        "suspected_aos",
+        "flot_vectors",
+        "hot_zones",
+        "sectors",
+        "stats"
+      ],
+      "title": "TheaterState",
+      "type": "object"
+    }
+  }
+}

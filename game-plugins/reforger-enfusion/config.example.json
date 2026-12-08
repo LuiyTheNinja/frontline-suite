@@ -1,0 +1,15 @@
+{
+  "api_url": "http://127.0.0.1:8000/",
+  "server_id": "us-east-01",
+  "server_token": "dev-token-change-me",
+  "theater": "",
+  "world_size_meters": 0,
+  "blufor_faction_keys": "US",
+  "opfor_faction_keys": "USSR",
+  "indep_faction_keys": "FIA",
+  "grid_resolution_m": 100,
+  "flush_seconds": 5,
+  "fire_cooldown_seconds": 10,
+  "rows_per_slice": 8,
+  "debug": true
+}

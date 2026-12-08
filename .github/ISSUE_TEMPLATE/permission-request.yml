@@ -1,0 +1,69 @@
+name: Permission request (200+ members or commercial community)
+description: Ask for permission to deploy Frontline Suite for a community with 200 or more Discord members, or one that operates commercially.
+title: "Permission request: <community name>"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Communities with fewer than 200 Discord members that are not run commercially do not need to ask. See the license terms in the README.
+
+        **This issue is public.** Only post contact details you are comfortable sharing publicly. A Discord username is enough to start.
+  - type: input
+    id: community
+    attributes:
+      label: Community name
+    validations:
+      required: true
+  - type: input
+    id: members
+    attributes:
+      label: Discord server member count
+      description: Total members at the time of this request.
+      placeholder: "350"
+    validations:
+      required: true
+  - type: dropdown
+    id: commercial
+    attributes:
+      label: Is the community run commercially?
+      description: For example monetized servers, paid memberships or perks, sponsored or partnered servers.
+      options:
+        - "No"
+        - "Yes"
+    validations:
+      required: true
+  - type: dropdown
+    id: games
+    attributes:
+      label: Which game servers will use it?
+      multiple: true
+      options:
+        - Arma Reforger
+        - Arma 3
+    validations:
+      required: true
+  - type: input
+    id: discord
+    attributes:
+      label: Discord username
+      description: The person to contact about this request.
+    validations:
+      required: true
+  - type: input
+    id: email
+    attributes:
+      label: Email address (optional)
+    validations:
+      required: false
+  - type: input
+    id: phone
+    attributes:
+      label: Phone number (optional, United States only)
+    validations:
+      required: false
+  - type: textarea
+    id: notes
+    attributes:
+      label: Anything else
+    validations:
+      required: false
