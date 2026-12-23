@@ -1,3 +1,8 @@
+> [!WARNING]
+> **This is the original version (0.9.0), kept for reference only. Do not run it on an Arma server.** Its Reforger addon does not compile, which stops the server's game scripts from loading.
+>
+> To test or use Frontline Suite, get [version 0.9.1 on the `main` branch](https://github.com/LuiyTheNinja/frontline-suite/tree/main).
+
 <div align="center">
 
 # FRONTLINE SUITE
