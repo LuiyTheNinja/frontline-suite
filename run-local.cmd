@@ -19,7 +19,11 @@ echo [1/6] Looking for Python 3.11, 3.12 or 3.13...
 echo.>> "%REPORT%"
 echo ===== 1. Python >> "%REPORT%"
 set "PY="
-where py >nul 2>&1 && set "PY=py -3"
+rem Take the first one that is the right version AND a normal Windows build. The Python that comes
+rem with MSYS2 answers to the same names but has no pip and cannot make a Windows venv.
+set "PYTEST=import sys,sysconfig,ensurepip; sys.exit(not ((3,11) <= sys.version_info[:2] <= (3,13) and sysconfig.get_platform().startswith('win')))"
+for %%V in ("py -3" python3.13 python3.12 python3.11 python) do if not defined PY (%%~V -c "%PYTEST%" >nul 2>&1 && set "PY=%%~V")
+rem Nothing suitable: fall back to whatever exists, so the version check below can explain.
 if not defined PY (where python >nul 2>&1 && set "PY=python")
 if not defined PY goto nopython
 %PY% -c "import sys; print('Python', sys.version.split()[0]); sys.exit(0 if (3,11) <= sys.version_info[:2] <= (3,13) else 1)" >> "%REPORT%" 2>&1
@@ -45,7 +49,7 @@ if errorlevel 1 (echo RESULT tests: FAIL >> "%REPORT%") else (echo RESULT tests:
 echo [4/6] Starting the backend in its own window...
 echo.>> "%REPORT%"
 echo ===== 4. Backend >> "%REPORT%"
-start "Frontline Suite backend - close this window to stop it" /min "%VENV%\Scripts\python.exe" -m uvicorn app.main:app --port 8000
+start "Frontline Suite backend - close this window to stop it" /min "%VENV%\Scripts\python.exe" -m uvicorn app.main:app --port 8000 --http h11 --timeout-keep-alive 120
 set /a TRIES=0
 :waitloop
 set /a TRIES+=1

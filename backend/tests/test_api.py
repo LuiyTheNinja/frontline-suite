@@ -115,7 +115,7 @@ def test_malformed_events_are_rejected_not_stored(client, bad):
 
 
 @pytest.mark.parametrize("raw", [
-    b"", b"not json", b"[]", b"null", b"{", b'{"server_id": "alpha"}',
+    b"not json", b"[]", b"null", b"{", b'{"server_id": "alpha"}',
     b'{"server_id": "../etc", "events": []}', b'{"server_id": "alpha", "events": "x"}',
     b'{"server_id": "alpha", "events": [], "timestamp_utc": "yesterday"}',
     b'{"server_id": "alpha", "events": [], "timestamp_utc": "2026-12-04T22:00:00"}',
@@ -127,6 +127,13 @@ def test_garbage_bodies_never_crash_the_server(client, raw):
     for path in ("/api/v1/telemetry/events", "/api/v1/theater/init"):
         r = client.post(path, content=raw, headers=ALPHA)
         assert r.status_code == 422, (path, raw[:40], r.status_code)
+
+
+def test_an_empty_body_is_asked_for_again_not_refused(client):
+    """Reforger repeats a request with an empty body when its connection drops. The plugin
+    keeps the batch on a 503 and throws it away on a 422."""
+    for path in ("/api/v1/telemetry/events", "/api/v1/theater/init"):
+        assert client.post(path, content=b"", headers=ALPHA).status_code == 503
 
 
 def test_too_many_events_in_one_batch(client):

@@ -94,7 +94,7 @@ async def lifespan(_: FastAPI):
 
 app = FastAPI(
     title="Frontline Suite",
-    version="1.0.0",
+    version="0.9.1",
     summary="Doctrine-accurate tactical intelligence and FLOT engine for milsim servers.",
     lifespan=lifespan,
 )
@@ -167,6 +167,14 @@ async def _parse(request: Request, model: type[M]) -> M:
             raise HTTPException(413, "Request body too large.")
         chunks.append(chunk)
     raw = b"".join(chunks)
+    if not raw:
+        # Not the sender's mistake, so answer "try again" (503), never "bad data" (422).
+        # Arma Reforger's HTTP client re-sends an EMPTY body when a kept-alive connection
+        # is closed under it, and uvicorn's httptools parser discards every body that
+        # Reforger sends over plain http://. See the start command in backend/Dockerfile.
+        log.warning("%s arrived with an empty body; asked the sender to repeat it. If this "
+                    "happens every time, start uvicorn with: --http h11", request.url.path)
+        raise HTTPException(503, "The request body arrived empty. Send it again.")
     try:
         return model.model_validate_json(raw)
     except ValidationError as exc:

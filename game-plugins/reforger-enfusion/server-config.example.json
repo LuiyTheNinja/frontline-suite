@@ -1,0 +1,25 @@
+{
+  "bindAddress": "0.0.0.0",
+  "bindPort": 2001,
+  "publicAddress": "",
+  "publicPort": 2001,
+  "game": {
+    "name": "Frontline Suite test server",
+    "password": "CHANGE-ME-join",
+    "passwordAdmin": "CHANGE-ME-admin",
+    "scenarioId": "{ECC61978EDCC2B5A}Missions/23_Campaign.conf",
+    "maxPlayers": 16,
+    "visible": false,
+    "crossPlatform": false,
+    "gameProperties": {
+      "battlEye": true,
+      "fastValidation": true
+    },
+    "mods": [
+      {
+        "modId": "514D99B59617DFD0",
+        "name": "Frontline Suite Telemetry"
+      }
+    ]
+  }
+}

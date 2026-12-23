@@ -4,6 +4,7 @@
 
 ### Doctrine-Accurate Tactical Intelligence & FLOT Engine for MilSim
 
+[![Version](https://img.shields.io/badge/Version-0.9.1-8250df?style=for-the-badge)](#whats-new-in-091)
 [![Status](https://img.shields.io/badge/Status-Active_Development-2ea44f?style=for-the-badge)](#project-status)
 [![Supported Titles](https://img.shields.io/badge/Engines-Arma_3_%7C_Arma_Reforger-1f2328?style=for-the-badge)](#3-connect-your-game-server)
 [![Stack](https://img.shields.io/badge/Stack-Python_%7C_FastAPI_%7C_Shapely_%7C_React-0969da?style=for-the-badge)](#project-structure)
@@ -20,6 +21,7 @@
 
 ## Contents
 
+- [What's new in 0.9.1](#whats-new-in-091)
 - [Overview](#overview)
 - [Core tactical philosophy](#core-tactical-philosophy)
 - [How it works](#how-it-works)
@@ -31,6 +33,35 @@
 - [Testing](#testing)
 - [Project status](#project-status)
 - [License and terms of use](#license-and-terms-of-use)
+- [Acknowledgements](#acknowledgements)
+
+---
+
+## What's new in 0.9.1
+
+This release makes the Arma Reforger side work inside the real game. If you use Reforger, update **both** the backend and the addon.
+
+**Arma Reforger addon**
+
+- Compiles in the Arma Reforger 1.9 Workbench. Version 0.9 stopped with `Formula too complex`, which kept every game script from loading.
+- The server token no longer appears in the server log when the backend is unreachable. **If you ran 0.9 and shared any log lines, replace your token.**
+- Events are kept through a backend outage (the newest 400) and sent when it returns.
+- Destroyed vehicles are no longer counted as casualties.
+- Gunfire is also tracked for soldiers who were already in the world at mission start.
+- Map size is read from the terrain itself, so it no longer depends on the in-game map screen.
+- Faction keys missing from the config are named in the log once instead of being ignored silently.
+
+**Backend**
+
+- Accepts the requests Reforger sends over plain `http://`. The previous HTTP parser discarded their contents, so no map was ever drawn.
+- Holds connections open longer than the addon's 5-second posting interval. Reforger could otherwise repeat a request with nothing in it.
+- An empty request is now answered with "send it again" (503) instead of "bad data" (422).
+
+**Tools and docs**
+
+- New [multiplayer test plan](docs/MULTIPLAYER-TEST-PLAN.md) and [example server config](game-plugins/reforger-enfusion/server-config.example.json).
+- `run-local.cmd` skips Python builds that cannot create a Windows environment, such as the one in MSYS2.
+- New automated test that speaks to the backend exactly as the game does.
 
 ---
 
@@ -124,7 +155,7 @@ python -m venv .venv
 source .venv/bin/activate            # Windows: .venv\Scripts\activate
 pip install -r requirements.txt
 export FLS_SERVER_TOKENS="us-east-01:dev-token-change-me"   # PowerShell: $env:FLS_SERVER_TOKENS = "..."
-uvicorn app.main:app --port 8000
+uvicorn app.main:app --port 8000 --http h11 --timeout-keep-alive 120   # both matter for Arma Reforger
 # in a second terminal, same environment:
 python tests/replay_simulator.py
 ```
@@ -169,6 +200,7 @@ docker compose up --build -d
 - Put an HTTPS reverse proxy (Caddy, nginx, Cloudflare) in front. Over plain `http://` the token travels unencrypted.
 - Read endpoints are open by design: anyone who can reach the address sees the blurred intelligence picture. Keep it behind your own login or VPN if you want it private.
 - There is no per-visitor rate limit built in; let the reverse proxy handle that.
+- If you start `uvicorn` yourself instead of using Docker, keep `--http h11 --timeout-keep-alive 120`. Arma Reforger needs both.
 
 ### 3. Connect your game server
 
@@ -178,8 +210,8 @@ docker compose up --build -d
 The plugin is a Workbench addon in [`game-plugins/reforger-enfusion/FrontlineSuite`](game-plugins/reforger-enfusion). It starts itself on every scenario, so there is nothing to place in the world, and it does nothing on clients. BattlEye can stay enabled.
 
 1. Install **Arma Reforger Tools** from Steam (Library, *Tools*).
-2. In the Tools choose **Add Existing**, open `FrontlineSuite/addon.gproj`, and publish it with **Workbench > Publish Project**.
-3. Add the published mod to your server's mod list.
+2. In the Tools choose **Add Existing**, open `FrontlineSuite/addon.gproj`, and publish it with **Workbench > Publish Project**. Choose **Unlisted** to keep it out of Workshop search; servers and joining players can still download it.
+3. Add the published mod to your server's mod list ([example server config](game-plugins/reforger-enfusion/server-config.example.json)).
 4. On the server, create `<profile folder>/FrontlineSuite/config.json`:
 
    ```json
@@ -197,13 +229,13 @@ The plugin is a Workbench addon in [`game-plugins/reforger-enfusion/FrontlineSui
 
    ```text
    [FrontlineSuite] Active. server_id=my-server-01 backend=https://your-backend.example.com/
-   [FrontlineSuite] World size: map says 12800.0 m, bounding box says ..., using 12800.0 m.
+   [FrontlineSuite] World size: terrain says 12800.0 m, map says 12800.0 m, bounding box says ..., using 12800.0 m.
    [FrontlineSuite] Sweeping terrain: <world>, 12800.0 m, 129 x 129 samples.
    [FrontlineSuite] Terrain uploaded. The backend can now draw <world>.
    [FrontlineSuite] First telemetry batch accepted by the backend. Everything is working.
    ```
 
-The token lives only in the server's profile folder, never inside the published mod. Full walkthrough, a local test that needs no dedicated server, and troubleshooting: [`game-plugins/reforger-enfusion/README.md`](game-plugins/reforger-enfusion/README.md).
+The token lives only in the server's profile folder, never inside the published mod. To test step by step, from your own PC up to a full server, follow the [multiplayer test plan](docs/MULTIPLAYER-TEST-PLAN.md). Full walkthrough and troubleshooting: [`game-plugins/reforger-enfusion/README.md`](game-plugins/reforger-enfusion/README.md).
 
 </details>
 
@@ -357,7 +389,7 @@ frontline-suite/
 ├── game-plugins/
 │   ├── arma3-sqf/               # fn_init.sqf + rpt_forwarder.py
 │   └── reforger-enfusion/       # FrontlineSuite Workbench addon
-└── docs/                        # HOW-IT-WORKS.md, telemetry schema, screenshots
+└── docs/                        # HOW-IT-WORKS.md, MULTIPLAYER-TEST-PLAN.md, telemetry schema, screenshots
 ```
 
 ---
@@ -383,12 +415,12 @@ The simulator is deterministic: the same seed produces the same island and the s
 
 | Component | Status |
 | --- | --- |
-| Backend, spatial engine, map renderer | 54 automated tests on Python 3.11, 3.12 and 3.13, randomized fuzzing of the engine, load tested with 40 concurrent viewers |
+| Backend, spatial engine, map renderer | 55 automated tests on Python 3.11 (0.9 also on 3.12 and 3.13), randomized fuzzing of the engine, load tested with 40 concurrent viewers |
 | Web TOC dashboard | Verified in a browser, including backend outage and recovery |
 | Discord bot | Command handlers verified against the backend |
 | Arma 3 log forwarder | Verified against emulated server logs, including outages and restarts |
 | Docker images | Compose file and nginx config validated; first full image build pending |
-| Arma Reforger plugin | Checked against the 1.7 script sources; in-engine verification in progress |
+| Arma Reforger plugin | Compiles in the 1.9 Workbench and runs on a local 1.9 server: terrain, base owners, casualties and AI gunfire verified. Dedicated server with real players pending ([test plan](docs/MULTIPLAYER-TEST-PLAN.md)) |
 | Arma 3 plugin | Passes static analysis against the v2.22 command reference; in-engine verification pending |
 | Squad | Planned |
 
@@ -430,3 +462,9 @@ Community size is the total member count of the community's Discord server at th
 - **Misrepresent it:** remove copyright notices, or present the project, its logic or its design as your own work, including for academic, professional or interview purposes.
 
 The software is provided **"as is"**, without warranty of any kind. For any use not covered here, open an issue on this repository to ask.
+
+---
+
+## Acknowledgements
+
+Built and owned by LuiyTheNinja. Claude, an AI assistant made by Anthropic, helped with debugging, testing and documentation for version 0.9.1.

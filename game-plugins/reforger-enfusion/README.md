@@ -4,10 +4,11 @@
 world: it starts itself on every scenario, runs on the server only, sweeps the
 terrain once, then posts blurred combat events every 5 seconds.
 
-**Status.** Every engine call in the script was checked against the Arma
-Reforger 1.7 script sources and API reference, and the exact JSON it builds was
-replayed against the backend and accepted. It has **not been compiled in Workbench
-yet**; the first-time test below takes about 15 minutes.
+**Status.** Compiles without errors in the Arma Reforger 1.9 Workbench, and has
+been run on a local 1.9.0.42 server against the real backend: terrain upload,
+base owners, AI gunfire and casualties. It has **not been tested with real
+players on a dedicated server yet**; follow
+[`docs/MULTIPLAYER-TEST-PLAN.md`](../../docs/MULTIPLAYER-TEST-PLAN.md).
 
 ## What you need
 
@@ -47,7 +48,7 @@ yet**; the first-time test below takes about 15 minutes.
 
    ```
    [FrontlineSuite] Active. server_id=us-east-01 backend=http://127.0.0.1:8000/
-   [FrontlineSuite] World size: map says 12800.0 m, bounding box says ..., using 12800.0 m.
+   [FrontlineSuite] World size: terrain says 12800.0 m, map says 12800.0 m, bounding box says ..., using 12800.0 m.
    [FrontlineSuite] Sweeping terrain: <world name>, 12800.0 m, 129 x 129 samples.
    [FrontlineSuite] Terrain uploaded. The backend can now draw <world name>.
    [FrontlineSuite] First telemetry batch accepted by the backend. Everything is working.
@@ -69,9 +70,11 @@ yet**; the first-time test below takes about 15 minutes.
 | `Terrain upload failed ... HTTP 401` or `403` | Token or server id does not match the backend | Compare with `FLS_SERVER_TOKENS` (default `us-east-01:dev-token-change-me`) |
 | `Terrain upload failed ... HTTP 0` (repeats, slower each time) | Backend not reachable at `api_url` | Is `run-local.cmd` still running? Is the address right, ending in `/`? |
 | `Terrain upload failed ... HTTP 422` | Backend rejected the data | Copy the whole line; it includes the backend's reason |
+| `The request body arrived empty` now and then | A connection closed just as the game reused it. The addon sends the data again | Nothing. If it happens *every* time, the backend was not started with `--http h11` |
+| `Backend not answering` | Backend down or restarting. Up to 400 recent events are kept and sent when it returns | Check the backend if `Backend is answering again` does not follow |
 | `That world size is not usable` | The world did not report a sensible terrain size | Set `world_size_meters` in the config (Everon is 12800) |
 | Terrain on the web map looks stretched or cut off | The detected size is wrong for this world | Same: set `world_size_meters` |
-| Map appears but no AOs when you shoot | Your faction key is not in the config | Add it to `blufor_faction_keys` / `opfor_faction_keys` / `indep_faction_keys` |
+| `Faction '...' is not in any *_faction_keys setting`, or the map appears but no AOs when you shoot | A modded faction the config does not know | Add its key to `blufor_faction_keys` / `opfor_faction_keys` / `indep_faction_keys` |
 
 Set `"debug": true` in the config to also log every batch that is sent.
 
@@ -93,10 +96,8 @@ Set `"debug": true` in the config to also log every batch that is sent.
   own REST API. Nothing here needs BattlEye disabled.
 * **Clients do nothing.** The exporter exits immediately unless
   `Replication.IsServer()` is true.
-* **Soldiers already standing in the world when the mission starts** (editor
-  placed AI) are counted when they die, but their gunfire is only tracked for
-  units that spawn after mission start, which covers players and all
-  dynamically spawned AI.
+* **Only soldiers count as casualties.** The engine raises the same event for
+  destroyed vehicles; the addon ignores those.
 * **Timestamps** are stamped by the backend on arrival (at most 5 s late), so
   the plugin does not depend on the game machine's clock.
 
@@ -108,7 +109,7 @@ Set `"debug": true` in the config to also log every batch that is sent.
 | `server_id` | Must match an entry in the backend's `FLS_SERVER_TOKENS` |
 | `server_token` | The secret paired with that server id |
 | `theater` | Map name to show. Empty = taken from the world file name |
-| `world_size_meters` | 0 = auto-detect from the world bounds |
+| `world_size_meters` | 0 = auto-detect from the terrain |
 | `*_faction_keys` | Comma-separated faction keys per side (`US`, `USSR`, `FIA`, or your modded factions) |
 | `grid_resolution_m` | Metres between elevation samples (100) |
 | `flush_seconds` | Seconds between telemetry batches (5) |
@@ -116,7 +117,7 @@ Set `"debug": true` in the config to also log every batch that is sent.
 | `rows_per_slice` | Elevation rows per upload request (8) |
 | `debug` | `true` logs every batch |
 
-## Engine calls this relies on (all confirmed in the 1.7 sources)
+## Engine calls this relies on (compiled against 1.9)
 
 | Call | Used for |
 |---|---|
@@ -125,4 +126,4 @@ Set `"debug": true` in the config to also log every batch that is sent.
 | `EventHandlerManagerComponent` event `"OnProjectileShot"` `(int, BaseWeaponComponent, IEntity)` | gunfire, the same hook the game's own shot counter uses |
 | `SCR_MilitaryBaseSystem.GetOnBaseFactionChanged()` `(SCR_MilitaryBaseComponent, Faction)` | base captures |
 | `RestCallback.SetOnSuccess / SetOnError`, `RestContext.POST` | sending |
-| `RestContext.SetHeaders("k1,v1,k2,v2")` | header format is the one undocumented part; the token is also sent in the JSON body, which the backend accepts, so auth works either way |
+| `RestContext.SetHeaders("k1,v1,k2,v2")` | confirmed on the wire with 1.9. The token is also sent in the JSON body, so auth works either way |

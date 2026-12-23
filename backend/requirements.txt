@@ -1,6 +1,8 @@
 # One set of versions, tested on Python 3.11, 3.12 and 3.13 (December 2026).
 fastapi==0.165.2
-uvicorn[standard]==0.54.0
+# Plain uvicorn on purpose. The [standard] extra adds the httptools parser, which throws away
+# the body of every request Arma Reforger sends over http:// (they carry "Upgrade: h2c").
+uvicorn==0.54.0
 aiosqlite==0.22.1
 pydantic==2.13.5
 numpy==2.4.6

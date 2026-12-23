@@ -19,7 +19,7 @@
 //
 // Every line this file prints to the console starts with [FrontlineSuite].
 //
-// Checked against the Arma Reforger 1.7 script sources (December 2026):
+// Compiled with the Arma Reforger 1.9 Workbench (December 2026). Engine hooks used:
 //   SCR_BaseGameMode.OnGameStart / GetOnControllableSpawned / GetOnControllableDestroyed /
 //   GetOnControllableDeleted, SCR_MilitaryBaseSystem.GetOnBaseFactionChanged,
 //   EventHandlerManagerComponent "OnProjectileShot", RestCallback.SetOnSuccess / SetOnError.
@@ -66,6 +66,8 @@ class FS_Telemetry
 	protected static const int QUANTUM_M = 25;          // anti-meta rounding
 	protected static const int MAX_QUEUE = 400;         // events kept between flushes
 	protected static const int MAX_CALLBACKS = 16;      // in-flight REST callbacks kept alive
+	protected static const int BATCH_TIMEOUT_MS = 60000; // give up waiting for an answer after this
+	protected static const int MAP_SIZE_FALLBACK = 1024; // SCR_MapEntity reports this when it has no terrain
 
 	protected static ref FS_Telemetry s_Instance;
 
@@ -89,10 +91,12 @@ class FS_Telemetry
 	protected RestContext m_Context;
 	protected ref array<ref RestCallback> m_aCallbacks = {};
 	protected ref array<string> m_aQueue = {};
+	protected ref array<string> m_aInFlight = {};       // the batch the backend has not confirmed yet
 	protected ref map<IEntity, ref FS_ShotListener> m_mListeners = new map<IEntity, ref FS_ShotListener>();
 	protected ref array<string> m_aBlufor = {};
 	protected ref array<string> m_aOpfor = {};
 	protected ref array<string> m_aIndep = {};
+	protected ref array<string> m_aUnmapped = {};       // faction keys already warned about
 
 	protected bool m_bActive;
 	protected bool m_bTheaterReady;
@@ -101,7 +105,9 @@ class FS_Telemetry
 	protected int m_iGridSide;
 	protected int m_iNextRow;
 	protected int m_iSliceRetries;
-	protected int m_iSent;
+	protected bool m_bBatchInFlight;
+	protected bool m_bBackendLost;
+	protected float m_fBatchSentMs;
 	protected string m_sPendingSlice;
 
 	//------------------------------------------------------------------------------------------------
@@ -180,6 +186,7 @@ class FS_Telemetry
 		m_GameMode.GetOnControllableSpawned().Insert(OnControllableSpawned);
 		m_GameMode.GetOnControllableDestroyed().Insert(OnControllableDestroyed);
 		m_GameMode.GetOnControllableDeleted().Insert(OnControllableDeleted);
+		ListenToExistingSoldiers();
 
 		// Bases changing hands (Conflict and any mode built on military bases).
 		SCR_MilitaryBaseSystem baseSystem = SCR_MilitaryBaseSystem.GetInstance();
@@ -220,6 +227,8 @@ class FS_Telemetry
 
 		m_mListeners.Clear();
 		m_aQueue.Clear();
+		m_aInFlight.Clear();
+		m_bBatchInFlight = false;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -238,7 +247,7 @@ class FS_Telemetry
 	//------------------------------------------------------------------------------------------------
 	protected bool LoadConfig()
 	{
-		SCR_JsonLoadContext ctx = new SCR_JsonLoadContext();
+		JsonLoadContext ctx = new JsonLoadContext();
 		if (!ctx.LoadFromFile(CONFIG_PATH))
 		{
 			WriteConfigTemplate();
@@ -271,7 +280,7 @@ class FS_Telemetry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected string ReadString(SCR_JsonLoadContext ctx, string key, string fallback)
+	protected string ReadString(JsonLoadContext ctx, string key, string fallback)
 	{
 		string value;
 		if (ctx.ReadValue(key, value))
@@ -281,7 +290,7 @@ class FS_Telemetry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected int ReadInt(SCR_JsonLoadContext ctx, string key, int fallback)
+	protected int ReadInt(JsonLoadContext ctx, string key, int fallback)
 	{
 		int value;
 		if (ctx.ReadValue(key, value))
@@ -291,7 +300,7 @@ class FS_Telemetry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected float ReadFloat(SCR_JsonLoadContext ctx, string key, float fallback)
+	protected float ReadFloat(JsonLoadContext ctx, string key, float fallback)
 	{
 		float value;
 		if (ctx.ReadValue(key, value))
@@ -301,7 +310,7 @@ class FS_Telemetry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	protected bool ReadBool(SCR_JsonLoadContext ctx, string key, bool fallback)
+	protected bool ReadBool(JsonLoadContext ctx, string key, bool fallback)
 	{
 		bool value;
 		if (ctx.ReadValue(key, value))
@@ -351,15 +360,22 @@ class FS_Telemetry
 	}
 
 	//------------------------------------------------------------------------------------------------
-	//! "HTTP 401, EREST_..., {detail...}" for the log.
+	//! "HTTP 401, EREST_..., {detail...}" for the log. Never contains the token: people post these lines.
 	protected string Describe(RestCallback cb)
 	{
 		int code = cb.GetHttpCode();
+		string text = "HTTP " + code.ToString() + ", " + typename.EnumToString(ERestResult, cb.GetRestResult());
+
+		// No answer at all: GetData() then holds our own request, token included. Leave it out.
+		if (code == 0)
+			return text + " (no answer from " + m_sApiUrl + ")";
+
 		string data = cb.GetData();
+		data.Replace(m_sToken, "***");
 		if (data.Length() > 200)
 			data = data.Substring(0, 200);
 
-		return "HTTP " + code.ToString() + ", " + typename.EnumToString(ERestResult, cb.GetRestResult()) + " " + data;
+		return text + " " + data;
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -387,26 +403,48 @@ class FS_Telemetry
 		if (!MissionStillRunning())
 			return;
 
-		// Preferred: the size the in-game map itself uses (terrain dimensions).
+		BaseWorld world = GetGame().GetWorld();
+		vector mins, maxs;
+
+		// Preferred: the terrain itself. Works on a dedicated server, where there is no map screen.
+		float terrainSize = 0;
+		GenericWorldEntity worldEntity = GetGame().GetWorldEntity();
+		if (worldEntity)
+		{
+			GenericTerrainEntity terrain = worldEntity.GetTerrain(0, 0);
+			if (terrain)
+			{
+				terrain.GetTerrainBoundBox(mins, maxs);
+				terrainSize = Math.Max(maxs[0], maxs[2]);
+			}
+		}
+
+		// Next: the in-game map, unless it is only reporting its "no terrain found" default.
 		float mapSize = 0;
 		SCR_MapEntity mapEntity = SCR_MapEntity.GetMapInstance();
 		if (mapEntity)
 			mapSize = Math.Max(mapEntity.GetMapSizeX(), mapEntity.GetMapSizeY());
 
-		// Fallback: the world's bounding box.
-		BaseWorld world = GetGame().GetWorld();
-		vector mins, maxs;
+		if (mapSize == MAP_SIZE_FALLBACK)
+			mapSize = 0;
+
+		// Last resort: the world's bounding box.
 		world.GetBoundBox(mins, maxs);
 		float boxSize = Math.Max(maxs[0], maxs[2]);
 
-		m_fWorldSize = mapSize;
+		m_fWorldSize = terrainSize;
+		if (m_fWorldSize <= 0)
+			m_fWorldSize = mapSize;
+
 		if (m_fWorldSize <= 0)
 			m_fWorldSize = boxSize;
 
 		if (m_fWorldSizeOverride > 0)
 			m_fWorldSize = m_fWorldSizeOverride;
 
-		Log("World size: map says " + Decimal1(mapSize) + " m, bounding box says " + Decimal1(boxSize) + " m, using " + Decimal1(m_fWorldSize) + " m.");
+		string sizes = "World size: terrain says " + Decimal1(terrainSize) + " m, map says " + Decimal1(mapSize);
+		sizes += " m, bounding box says " + Decimal1(boxSize) + " m, using " + Decimal1(m_fWorldSize) + " m.";
+		Log(sizes);
 
 		if (m_fWorldSize < 500 || m_fWorldSize > 100000)
 		{
@@ -423,7 +461,9 @@ class FS_Telemetry
 		m_iSliceRetries = 0;
 		m_bTheaterReady = false;
 
-		Log("Sweeping terrain: " + m_sTheater + ", " + Decimal1(m_fWorldSize) + " m, " + m_iGridSide.ToString() + " x " + m_iGridSide.ToString() + " samples.");
+		string summary = "Sweeping terrain: " + m_sTheater + ", " + Decimal1(m_fWorldSize) + " m, ";
+		summary += m_iGridSide.ToString() + " x " + m_iGridSide.ToString() + " samples.";
+		Log(summary);
 		SweepNextSlice();
 	}
 
@@ -455,15 +495,17 @@ class FS_Telemetry
 			rows += row + "]";
 		}
 
-		m_sPendingSlice = "{\"server_id\":\"" + m_sServerId + "\""
-			+ ",\"theater\":\"" + m_sTheater + "\""
-			+ ",\"world_size_meters\":" + Decimal1(m_fWorldSize)
-			+ ",\"grid_format\":\"MGRS_8\""
-			+ ",\"server_token\":\"" + m_sToken + "\""
-			+ ",\"elevation_sample_grid\":{\"resolution_m\":" + m_iGridResolution.ToString()
-			+ ",\"row_offset\":" + m_iNextRow.ToString()
-			+ ",\"total_rows\":" + m_iGridSide.ToString()
-			+ ",\"heights\":[" + rows + "]}}";
+		// Built in short steps on purpose: the script compiler rejects one long chain of "+"
+		// with "Formula too complex", and that stops every script in the game from loading.
+		m_sPendingSlice = "{\"server_id\":\"" + m_sServerId + "\"";
+		m_sPendingSlice += ",\"server_token\":\"" + m_sToken + "\"";
+		m_sPendingSlice += ",\"theater\":\"" + m_sTheater + "\"";
+		m_sPendingSlice += ",\"world_size_meters\":" + Decimal1(m_fWorldSize);
+		m_sPendingSlice += ",\"grid_format\":\"MGRS_8\"";
+		m_sPendingSlice += ",\"elevation_sample_grid\":{\"resolution_m\":" + m_iGridResolution.ToString();
+		m_sPendingSlice += ",\"row_offset\":" + m_iNextRow.ToString();
+		m_sPendingSlice += ",\"total_rows\":" + m_iGridSide.ToString();
+		m_sPendingSlice += ",\"heights\":[" + rows + "]}}";
 
 		m_iNextRow = lastRow;
 		SendPendingSlice();
@@ -505,10 +547,10 @@ class FS_Telemetry
 		int code = cb.GetHttpCode();
 		Log("Terrain upload failed (attempt " + m_iSliceRetries.ToString() + "): " + Describe(cb), LogLevel.WARNING);
 
-		if (code == 401 || code == 403 || code == 422)
+		if (code == 401 || code == 403 || code == 413 || code == 422)
 		{
 			// Wrong token or rejected payload: retrying will not help.
-			Log("Giving up. Check server_id / server_token in " + CONFIG_PATH + " against FLS_SERVER_TOKENS on the backend.", LogLevel.ERROR);
+			Log("Giving up. The reason is in the line above. For 401 or 403, check server_id / server_token in " + CONFIG_PATH + " against FLS_SERVER_TOKENS on the backend.", LogLevel.ERROR);
 			Stop();
 			return;
 		}
@@ -533,6 +575,13 @@ class FS_Telemetry
 
 		if (m_aIndep.Contains(factionKey))
 			return "INDEP";
+
+		// Modded factions have their own keys. Name each one once, so an empty map explains itself.
+		if (!factionKey.IsEmpty() && !m_aUnmapped.Contains(factionKey))
+		{
+			m_aUnmapped.Insert(factionKey);
+			Log("Faction '" + factionKey + "' is not in any *_faction_keys setting, so its events are ignored.");
+		}
 
 		return "";
 	}
@@ -559,15 +608,20 @@ class FS_Telemetry
 	//! identities never leave this function.
 	void QueueEvent(string type, string faction, vector position, float weight)
 	{
-		if (!m_bActive || faction.IsEmpty() || m_aQueue.Count() >= MAX_QUEUE)
+		if (!m_bActive || faction.IsEmpty())
 			return;
+
+		// Full (backend down for a while): the oldest report is the least useful one.
+		if (m_aQueue.Count() >= MAX_QUEUE)
+			m_aQueue.RemoveOrdered(0);
 
 		int x = Math.Round(position[0] / QUANTUM_M) * QUANTUM_M;
 		int z = Math.Round(position[2] / QUANTUM_M) * QUANTUM_M;
 
-		m_aQueue.Insert("{\"type\":\"" + type + "\",\"faction\":\"" + faction + "\""
-			+ ",\"pos\":[" + x.ToString() + "," + z.ToString() + "]"
-			+ ",\"weight\":" + Decimal1(weight) + "}");
+		string item = "{\"type\":\"" + type + "\",\"faction\":\"" + faction + "\"";
+		item += ",\"pos\":[" + x.ToString() + "," + z.ToString() + "]";
+		item += ",\"weight\":" + Decimal1(weight) + "}";
+		m_aQueue.Insert(item);
 	}
 
 	//------------------------------------------------------------------------------------------------
@@ -579,9 +633,23 @@ class FS_Telemetry
 
 	//------------------------------------------------------------------------------------------------
 	//! Every flush_seconds: one asynchronous POST with everything that happened since.
+	//! One batch at a time: it is kept until the backend confirms it, so a short outage loses nothing.
 	protected void Flush()
 	{
-		if (!MissionStillRunning() || !m_bTheaterReady || m_aQueue.IsEmpty())
+		if (!MissionStillRunning() || !m_bTheaterReady)
+			return;
+
+		float now = GetGame().GetWorld().GetWorldTime();
+		if (m_bBatchInFlight)
+		{
+			if (now - m_fBatchSentMs < BATCH_TIMEOUT_MS)
+				return;
+
+			// No answer of any kind arrived. Do not let that block telemetry forever.
+			RequeueInFlight();
+		}
+
+		if (m_aQueue.IsEmpty())
 			return;
 
 		string events = "";
@@ -591,14 +659,16 @@ class FS_Telemetry
 				events += ",";
 
 			events += item;
+			m_aInFlight.Insert(item);
 		}
 
-		m_iSent = m_aQueue.Count();
 		m_aQueue.Clear();
+		m_bBatchInFlight = true;
+		m_fBatchSentMs = now;
 
-		string body = "{\"server_id\":\"" + m_sServerId + "\""
-			+ ",\"server_token\":\"" + m_sToken + "\""
-			+ ",\"events\":[" + events + "]}";
+		string body = "{\"server_id\":\"" + m_sServerId + "\"";
+		body += ",\"server_token\":\"" + m_sToken + "\"";
+		body += ",\"events\":[" + events + "]}";
 
 		RestCallback cb = new RestCallback();
 		cb.SetOnSuccess(OnBatchOk);
@@ -606,12 +676,38 @@ class FS_Telemetry
 		m_Context.POST(Track(cb), "api/v1/telemetry/events", body);
 
 		if (m_bDebug)
-			Log("Sent a batch of " + m_iSent.ToString() + " event(s).");
+			Log("Sent a batch of " + m_aInFlight.Count().ToString() + " event(s).");
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Puts the unconfirmed batch back in front of the queue, newest reports winning if it is full.
+	protected void RequeueInFlight()
+	{
+		int room = MAX_QUEUE - m_aQueue.Count();
+		for (int i = m_aInFlight.Count() - 1; i >= 0 && room > 0; i--)
+		{
+			m_aQueue.InsertAt(m_aInFlight[i], 0);
+			room--;
+		}
+
+		m_aInFlight.Clear();
+		m_bBatchInFlight = false;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	protected void OnBatchOk(RestCallback cb)
 	{
+		m_aInFlight.Clear();
+		m_bBatchInFlight = false;
+
+		if (m_bBackendLost)
+		{
+			// Captures may have been squeezed out of the queue meanwhile: restate who holds what.
+			m_bBackendLost = false;
+			Log("Backend is answering again.");
+			ReportCurrentBases();
+		}
+
 		if (m_bFirstBatchLogged)
 			return;
 
@@ -623,24 +719,75 @@ class FS_Telemetry
 	protected void OnBatchFailed(RestCallback cb)
 	{
 		int code = cb.GetHttpCode();
-		Log("Telemetry batch refused: " + Describe(cb), LogLevel.WARNING);
 
-		if (code == 409 && m_bTheaterReady)
+		if (code == 401 || code == 403 || code == 413 || code == 422)
+		{
+			// The backend read it and said no: sending the same thing again will not help.
+			Log("Telemetry batch refused and dropped: " + Describe(cb), LogLevel.WARNING);
+			m_aInFlight.Clear();
+			m_bBatchInFlight = false;
+			return;
+		}
+
+		RequeueInFlight();
+
+		if (code == 409)
 		{
 			// The backend has forgotten our map (fresh database). Send it again.
-			Log("Backend lost the theater; re-uploading terrain.", LogLevel.WARNING);
-			StartSweep();
+			if (m_bTheaterReady)
+			{
+				Log("Backend lost the theater; re-uploading terrain.", LogLevel.WARNING);
+				StartSweep();
+			}
+
+			return;
 		}
+
+		// Unreachable, restarting or overloaded: say it once, then keep retrying quietly.
+		if (!m_bBackendLost)
+			Log("Backend not answering, will keep retrying: " + Describe(cb), LogLevel.WARNING);
+
+		m_bBackendLost = true;
 	}
 
 	//------------------------------------------------------------------------------------------------
 	// Game events
 	//------------------------------------------------------------------------------------------------
 
-	//! Any soldier (player or AI) appeared: start listening for their shots.
+	//! Soldiers placed in the world, or spawned before the mission start event, never raise the
+	//! spawn event for us: pick them up once.
+	protected void ListenToExistingSoldiers()
+	{
+		AIWorld aiWorld = GetGame().GetAIWorld();
+		if (aiWorld)
+		{
+			array<AIAgent> agents = {};
+			aiWorld.GetAIAgents(agents);
+			foreach (AIAgent agent : agents)
+			{
+				if (agent)
+					OnControllableSpawned(agent.GetControlledEntity());
+			}
+		}
+
+		PlayerManager playerManager = GetGame().GetPlayerManager();
+		if (!playerManager)
+			return;
+
+		array<int> playerIds = {};
+		playerManager.GetPlayers(playerIds);
+		foreach (int playerId : playerIds)
+		{
+			OnControllableSpawned(playerManager.GetPlayerControlledEntity(playerId));
+		}
+	}
+
+	//------------------------------------------------------------------------------------------------
+	//! Any soldier (player or AI) appeared: start listening for their shots. The engine raises this
+	//! for everything that can be controlled, vehicles included, hence the character check.
 	protected void OnControllableSpawned(IEntity entity)
 	{
-		if (!m_bActive || !entity || m_mListeners.Contains(entity))
+		if (!m_bActive || !ChimeraCharacter.Cast(entity) || m_mListeners.Contains(entity))
 			return;
 
 		EventHandlerManagerComponent events = EventHandlerManagerComponent.Cast(entity.FindComponent(EventHandlerManagerComponent));
@@ -654,10 +801,11 @@ class FS_Telemetry
 
 	//------------------------------------------------------------------------------------------------
 	//! Any soldier died: one CASUALTY for their side, at the (rounded) place it happened.
+	//! A destroyed vehicle raises the same event and is not a casualty.
 	protected void OnControllableDestroyed(notnull SCR_InstigatorContextData instigatorContextData)
 	{
 		IEntity victim = instigatorContextData.GetVictimEntity();
-		if (!victim)
+		if (!ChimeraCharacter.Cast(victim))
 			return;
 
 		QueueEntityEvent("CASUALTY", victim, 0.9);
