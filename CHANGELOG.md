@@ -30,6 +30,7 @@ This release makes the Arma Reforger side work inside the real game. If you use 
 
 - New [multiplayer test plan](docs/MULTIPLAYER-TEST-PLAN.md) and [example server config](game-plugins/reforger-enfusion/server-config.example.json).
 - `run-local.cmd` skips Python builds that cannot create a Windows environment, such as the one in MSYS2.
+- `docker compose exec backend pytest -q` and `verify.cmd` can now run the tests; inside the image they stopped before starting.
 - New automated test that speaks to the backend exactly as the game does.
 
 ### Project

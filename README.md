@@ -411,11 +411,11 @@ The simulator is deterministic: the same seed produces the same island and the s
 
 | Component | Status |
 | --- | --- |
-| Backend, spatial engine, map renderer | 55 automated tests on Python 3.11 (0.9 also on 3.12 and 3.13), randomized fuzzing of the engine, load tested with 40 concurrent viewers |
+| Backend, spatial engine, map renderer | 55 automated tests on Python 3.11, 3.12 and 3.13, randomized fuzzing of the engine, load tested with 40 concurrent viewers |
 | Web TOC dashboard | Verified in a browser, including backend outage and recovery |
 | Discord bot | Command handlers verified against the backend |
 | Arma 3 log forwarder | Verified against emulated server logs, including outages and restarts |
-| Docker images | Compose file and nginx config validated; first full image build pending |
+| Docker images | Built, started and tested automatically on every push |
 | Arma Reforger plugin | Compiles in the 1.9 Workbench and runs on a local 1.9 server: terrain, base owners, casualties and AI gunfire verified. Dedicated server with real players pending ([test plan](docs/MULTIPLAYER-TEST-PLAN.md)) |
 | Arma 3 plugin | Passes static analysis against the v2.22 command reference; in-engine verification pending |
 | Squad | Planned |

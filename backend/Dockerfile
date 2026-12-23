@@ -11,6 +11,7 @@ RUN pip install --no-cache-dir -r requirements.txt
 
 COPY app ./app
 COPY tests ./tests
+COPY pytest.ini .
 
 # Run as an unprivileged user; /data is the only place it may write.
 RUN useradd --system --uid 10001 fls && mkdir -p /data && chown fls /data
