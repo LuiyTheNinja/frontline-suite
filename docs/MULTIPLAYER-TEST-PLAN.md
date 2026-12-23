@@ -1,5 +1,16 @@
 # Multiplayer test plan (Arma Reforger)
 
+**Test the `main` branch (version 0.9.1).** Do not use `release/0.9.0`: it is the
+original, kept for reference, and its addon does not compile.
+
+Stages 1 and 2 already pass on a local server. **Stages 5 to 8, a dedicated
+server with real players, are what needs testing.** Post your results as a
+[test report](https://github.com/LuiyTheNinja/frontline-suite/issues/new?template=test_report.yml),
+including when everything worked.
+
+The commands use example folders. Change `P:\frontline-suite\frontline-suite` to
+where you put this project, and the `SteamLibrary` paths to your own.
+
 Work through the stages in order. Each one adds a single new thing, so when
 something fails you know what caused it. Every line the addon prints starts
 with `[FrontlineSuite]`.
@@ -10,8 +21,7 @@ content. Repeat stage 1 after every game update.
 
 ## Stage 1: does it compile? (1 minute)
 
-Run this again after any change to the script and after any game update. Adjust
-the drive letters to your Steam libraries.
+Run this again after any change to the script and after any game update.
 
 ```powershell
 & "D:\SteamLibrary\steamapps\common\Arma Reforger Tools\Workbench\ArmaReforgerWorkbenchSteamDiag.exe" -gproj "P:\frontline-suite\frontline-suite\game-plugins\reforger-enfusion\FrontlineSuite\addon.gproj" -addonsDir "P:\SteamLibrary\steamapps\common\Arma Reforger\addons" -wbModule=ScriptEditor -validate -wbSilent -exitAfterInit

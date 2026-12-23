@@ -4,6 +4,9 @@
 world: it starts itself on every scenario, runs on the server only, sweeps the
 terrain once, then posts blurred combat events every 5 seconds.
 
+**Version.** Test the copy on the `main` branch (0.9.1). The one on
+`release/0.9.0` is the original, kept for reference, and does not compile.
+
 **Status.** Compiles without errors in the Arma Reforger 1.9 Workbench, and has
 been run on a local 1.9.0.42 server against the real backend: terrain upload,
 base owners, AI gunfire and casualties. It has **not been tested with real

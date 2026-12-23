@@ -1,6 +1,6 @@
 # Contributing
 
-Bug reports, test results and suggestions are welcome. The most useful help right now is running the [multiplayer test plan](docs/MULTIPLAYER-TEST-PLAN.md) on a dedicated server with real players and reporting what happened.
+Bug reports, test results and suggestions are welcome. The most useful help right now is testing **`main` (0.9.1)** on a dedicated server with real players: follow the [multiplayer test plan](docs/MULTIPLAYER-TEST-PLAN.md), then post a [test report](https://github.com/LuiyTheNinja/frontline-suite/issues/new?template=test_report.yml).
 
 Frontline Suite is source-available, not open source. Read the [license](LICENSE) first, and open an issue before writing code so the change can be agreed on.
 
@@ -8,8 +8,8 @@ Frontline Suite is source-available, not open source. Read the [license](LICENSE
 
 | Branch | Purpose |
 | --- | --- |
-| `main` | The current version. Everything here has passed the automatic checks |
-| `release/0.9.0` | The original release, frozen for reference |
+| `main` | The current version, and the one to test on Arma servers |
+| `release/0.9.0` | The original version, for reference only. Its code is frozen; do not run it on a server |
 | `fix/...`, `feature/...`, `docs/...` | Short-lived work branches, deleted after merging |
 
 ## Making a change

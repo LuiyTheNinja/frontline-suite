@@ -1,0 +1,73 @@
+name: Test report
+description: Tell us how the main branch (0.9.1) behaved on your Arma server, good or bad.
+title: "Test report: <game>, <server type>"
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thank you for testing. Please test the **main** branch, not `release/0.9.0`.
+
+        **This issue is public.** Remove server tokens, passwords, IP addresses and player names from anything you paste.
+  - type: input
+    id: version
+    attributes:
+      label: Frontline Suite version
+      placeholder: "0.9.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: game
+    attributes:
+      label: Game
+      options:
+        - Arma Reforger
+        - Arma 3
+    validations:
+      required: true
+  - type: input
+    id: game_version
+    attributes:
+      label: Game version
+      placeholder: "1.9.0.42"
+    validations:
+      required: true
+  - type: dropdown
+    id: server
+    attributes:
+      label: Server type
+      options:
+        - Dedicated server
+        - Local server on my own PC
+    validations:
+      required: true
+  - type: input
+    id: players
+    attributes:
+      label: How many real players?
+    validations:
+      required: true
+  - type: textarea
+    id: mods
+    attributes:
+      label: Scenario and other mods
+  - type: checkboxes
+    id: worked
+    attributes:
+      label: What worked?
+      options:
+        - label: The map shows the right terrain
+        - label: Gunfire from real players appears
+        - label: Casualties appear on the correct side
+        - label: Captured bases change side
+        - label: Events still arrive after restarting the backend
+        - label: Server performance is about the same as without the mod
+  - type: textarea
+    id: notes
+    attributes:
+      label: What did not work, or looked wrong?
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: Lines starting with [FrontlineSuite] (Reforger) or FLS| (Arma 3).
+      render: text

@@ -4,6 +4,9 @@ Notable changes to Frontline Suite. Versions follow [Semantic Versioning](https:
 
 ## [Unreleased]
 
+- Docs now say which version to test on Arma servers (`main`) and which is the original (`release/0.9.0`).
+- Test report form for dedicated server and player testing.
+
 ## [0.9.1] - 2026-12-23
 
 Pre-release. Verified on a local Arma Reforger 1.9 server; not yet tested with real players or on a dedicated server.

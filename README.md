@@ -22,6 +22,7 @@
 
 ## Contents
 
+- [Which version should I use?](#which-version-should-i-use)
 - [Current status](#current-status)
 - [Overview](#overview)
 - [Core tactical philosophy](#core-tactical-philosophy)
@@ -39,25 +40,40 @@
 
 ---
 
+## Which version should I use?
+
+| | Version to test | Original version |
+| --- | --- | --- |
+| **Branch** | [`main`](https://github.com/LuiyTheNinja/frontline-suite/tree/main) | [`release/0.9.0`](https://github.com/LuiyTheNinja/frontline-suite/tree/release/0.9.0) |
+| **Version** | **0.9.1** | 0.9.0 |
+| **Put it on an Arma server?** | **Yes, this is the one to test** | **No, reference only** |
+| **Why** | Runs on a local Arma Reforger 1.9 server | Its Reforger addon does not compile, which stops the server's game scripts from loading |
+
+`git clone` and GitHub's **Download ZIP** button give you `main`, so you get the right version by default.
+
+---
+
 ## Current status
 
-> [!NOTE]
-> **0.9.1 is a pre-release.** It is verified on a local Arma Reforger 1.9 server. It has **not** been tested with real players or on a dedicated server yet.
+> [!IMPORTANT]
+> **Testers wanted.** 0.9.1 is a pre-release. It works on a local server, and now needs testing on dedicated servers with real players.
 
-| Stage | Result |
+| Stage | Result on 0.9.1 |
 | --- | --- |
 | Reforger addon compiles in the 1.9 Workbench | Verified |
 | Local Reforger server to backend: terrain, base owners, casualties, AI gunfire | Verified |
 | Events survive a backend outage | Verified |
-| Dedicated server | Not tested yet |
-| Real players | Not tested yet |
+| **Reforger dedicated server** | **Needs testers** |
+| **Reforger with real players** | **Needs testers** |
+| **Arma 3 plugin in the game** | **Needs testers** |
 
-To help test it, follow the [multiplayer test plan](docs/MULTIPLAYER-TEST-PLAN.md). Every change is listed in the [changelog](CHANGELOG.md).
+### Help test it
 
-| Branch | What it is |
-| --- | --- |
-| [`main`](https://github.com/LuiyTheNinja/frontline-suite/tree/main) | Current version, 0.9.1. Use this one |
-| [`release/0.9.0`](https://github.com/LuiyTheNinja/frontline-suite/tree/release/0.9.0) | The original release, kept for reference. Its Reforger addon does not compile |
+1. Get the `main` branch.
+2. Follow the [multiplayer test plan](docs/MULTIPLAYER-TEST-PLAN.md) for Arma Reforger, or the [Arma 3 plugin guide](game-plugins/arma3-sqf/README.md). Use a test server before a busy public one.
+3. Post what happened as a [test report](https://github.com/LuiyTheNinja/frontline-suite/issues/new?template=test_report.yml), including when everything worked.
+
+Testing is open to any community the [license terms](#license-and-terms-of-use) cover. Communities with 200 or more members, and commercial ones, need to ask first. Every change is listed in the [changelog](CHANGELOG.md).
 
 ---
 
