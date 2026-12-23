@@ -1,0 +1,5 @@
+# Store text with LF; Windows launchers need CRLF when checked out.
+* text=auto
+*.cmd text eol=crlf
+*.sh text eol=lf
+*.png binary
