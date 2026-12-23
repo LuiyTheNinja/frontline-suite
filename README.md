@@ -4,8 +4,9 @@
 
 ### Doctrine-Accurate Tactical Intelligence & FLOT Engine for MilSim
 
-[![Version](https://img.shields.io/badge/Version-0.9.1-8250df?style=for-the-badge)](#whats-new-in-091)
-[![Status](https://img.shields.io/badge/Status-Active_Development-2ea44f?style=for-the-badge)](#project-status)
+[![Version](https://img.shields.io/badge/Version-0.9.1-8250df?style=for-the-badge)](CHANGELOG.md)
+[![CI](https://img.shields.io/github/actions/workflow/status/LuiyTheNinja/frontline-suite/ci.yml?branch=main&style=for-the-badge&label=CI)](https://github.com/LuiyTheNinja/frontline-suite/actions/workflows/ci.yml)
+[![Status](https://img.shields.io/badge/Status-Local_server_verified,_players_pending-d29922?style=for-the-badge)](#current-status)
 [![Supported Titles](https://img.shields.io/badge/Engines-Arma_3_%7C_Arma_Reforger-1f2328?style=for-the-badge)](#3-connect-your-game-server)
 [![Stack](https://img.shields.io/badge/Stack-Python_%7C_FastAPI_%7C_Shapely_%7C_React-0969da?style=for-the-badge)](#project-structure)
 
@@ -21,7 +22,7 @@
 
 ## Contents
 
-- [What's new in 0.9.1](#whats-new-in-091)
+- [Current status](#current-status)
 - [Overview](#overview)
 - [Core tactical philosophy](#core-tactical-philosophy)
 - [How it works](#how-it-works)
@@ -32,36 +33,31 @@
 - [Project structure](#project-structure)
 - [Testing](#testing)
 - [Project status](#project-status)
+- [Contributing](#contributing)
 - [License and terms of use](#license-and-terms-of-use)
 - [Acknowledgements](#acknowledgements)
 
 ---
 
-## What's new in 0.9.1
+## Current status
 
-This release makes the Arma Reforger side work inside the real game. If you use Reforger, update **both** the backend and the addon.
+> [!NOTE]
+> **0.9.1 is a pre-release.** It is verified on a local Arma Reforger 1.9 server. It has **not** been tested with real players or on a dedicated server yet.
 
-**Arma Reforger addon**
+| Stage | Result |
+| --- | --- |
+| Reforger addon compiles in the 1.9 Workbench | Verified |
+| Local Reforger server to backend: terrain, base owners, casualties, AI gunfire | Verified |
+| Events survive a backend outage | Verified |
+| Dedicated server | Not tested yet |
+| Real players | Not tested yet |
 
-- Compiles in the Arma Reforger 1.9 Workbench. Version 0.9 stopped with `Formula too complex`, which kept every game script from loading.
-- The server token no longer appears in the server log when the backend is unreachable. **If you ran 0.9 and shared any log lines, replace your token.**
-- Events are kept through a backend outage (the newest 400) and sent when it returns.
-- Destroyed vehicles are no longer counted as casualties.
-- Gunfire is also tracked for soldiers who were already in the world at mission start.
-- Map size is read from the terrain itself, so it no longer depends on the in-game map screen.
-- Faction keys missing from the config are named in the log once instead of being ignored silently.
+To help test it, follow the [multiplayer test plan](docs/MULTIPLAYER-TEST-PLAN.md). Every change is listed in the [changelog](CHANGELOG.md).
 
-**Backend**
-
-- Accepts the requests Reforger sends over plain `http://`. The previous HTTP parser discarded their contents, so no map was ever drawn.
-- Holds connections open longer than the addon's 5-second posting interval. Reforger could otherwise repeat a request with nothing in it.
-- An empty request is now answered with "send it again" (503) instead of "bad data" (422).
-
-**Tools and docs**
-
-- New [multiplayer test plan](docs/MULTIPLAYER-TEST-PLAN.md) and [example server config](game-plugins/reforger-enfusion/server-config.example.json).
-- `run-local.cmd` skips Python builds that cannot create a Windows environment, such as the one in MSYS2.
-- New automated test that speaks to the backend exactly as the game does.
+| Branch | What it is |
+| --- | --- |
+| [`main`](https://github.com/LuiyTheNinja/frontline-suite/tree/main) | Current version, 0.9.1. Use this one |
+| [`release/0.9.0`](https://github.com/LuiyTheNinja/frontline-suite/tree/release/0.9.0) | The original release, kept for reference. Its Reforger addon does not compile |
 
 ---
 
@@ -425,6 +421,12 @@ The simulator is deterministic: the same seed produces the same island and the s
 | Squad | Planned |
 
 If you install it and something does not match this README, please open an issue with the console lines that start with `[FrontlineSuite]` (Reforger) or `FLS|` (Arma 3).
+
+---
+
+## Contributing
+
+Bug reports and test results are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md) for the branch and release process, and [SECURITY.md](SECURITY.md) to report a security problem privately.
 
 ---
 

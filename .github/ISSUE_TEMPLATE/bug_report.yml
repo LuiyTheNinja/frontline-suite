@@ -1,0 +1,53 @@
+name: Bug report
+description: Something does not work the way the README says.
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        **This issue is public.** Remove server tokens, passwords and IP addresses from anything you paste.
+        For a security problem, follow SECURITY.md instead.
+  - type: input
+    id: version
+    attributes:
+      label: Frontline Suite version
+      placeholder: "0.9.1"
+    validations:
+      required: true
+  - type: dropdown
+    id: part
+    attributes:
+      label: Which part?
+      multiple: true
+      options:
+        - Backend
+        - Web map
+        - Discord bot
+        - Arma Reforger plugin
+        - Arma 3 plugin
+        - Installation or docs
+    validations:
+      required: true
+  - type: input
+    id: game
+    attributes:
+      label: Game version and other mods
+      placeholder: "Arma Reforger 1.9.0.42, no other mods"
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log lines
+      description: Lines starting with [FrontlineSuite] (Reforger) or FLS| (Arma 3), and any backend errors.
+      render: text
