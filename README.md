@@ -1,4 +1,6 @@
-> [!WARNING]
+> [!CAUTION]
+> ![DANGER](https://img.shields.io/badge/DANGER-DO_NOT_USE_ON_A_SERVER-d1242f?style=for-the-badge)
+>
 > **This is the original version (0.9.0), kept for reference only. Do not run it on an Arma server.** Its Reforger addon does not compile, which stops the server's game scripts from loading.
 >
 > To test or use Frontline Suite, get [version 0.9.1 on the `main` branch](https://github.com/LuiyTheNinja/frontline-suite/tree/main).
@@ -9,7 +11,7 @@
 
 ### Doctrine-Accurate Tactical Intelligence & FLOT Engine for MilSim
 
-[![Status](https://img.shields.io/badge/Status-Active_Development-2ea44f?style=for-the-badge)](#project-status)
+[![Status](https://img.shields.io/badge/Status-Deprecated-d1242f?style=for-the-badge)](https://github.com/LuiyTheNinja/frontline-suite/tree/main)
 [![Supported Titles](https://img.shields.io/badge/Engines-Arma_3_%7C_Arma_Reforger-1f2328?style=for-the-badge)](#3-connect-your-game-server)
 [![Stack](https://img.shields.io/badge/Stack-Python_%7C_FastAPI_%7C_Shapely_%7C_React-0969da?style=for-the-badge)](#project-structure)
 
